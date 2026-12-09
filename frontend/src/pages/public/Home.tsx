@@ -1,7 +1,30 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, ArrowRight, CheckCircle2, Plus } from 'lucide-react';
+import { Calendar, ArrowRight, CheckCircle2, Plus, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
+
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api';
+
+interface Article {
+  id: number;
+  title: string;
+  slug: string;
+  content: string;
+  imageUrl: string | null;
+  category: string;
+  tags: string | null;
+  createdAt: string;
+}
+
+// Fallback jika belum ada berita di database
+const fallbackBlogs = [
+  { title: "Suara yang dibungkam: mengungkap kisah keberanian yang terlupakan.", img: "/media/banteng-banjarnegara-mulai-panaskan-mesin-partai-00969umqUf.jpg", slug: "", category: "Opini", date: new Date(2026, 8, 10), tags: ["pdi-perjuangan", "banjarnegara"] },
+  { title: "Dari protes menuju kebijakan: transformasi politik yang nyata.", img: "/media/apel-siaga-dpc-pdip-banjarnegara-jawa-tengah-sabtu-2762020_169.jpeg", slug: "", category: "Nasional", date: new Date(2026, 8, 10), tags: ["politik", "rakyat"] },
+  { title: "Bagaimana pertemuan publik membangun kepercayaan masyarakat.", img: "/media/84165_pdip-cegah-stunting.jpeg", slug: "", category: "Daerah", date: new Date(2026, 8, 10), tags: ["gotong-royong", "komunitas"] },
+];
+
+const PLACEHOLDER_IMG = "/media/banteng-banjarnegara-mulai-panaskan-mesin-partai-00969umqUf.jpg";
 
 const Home = () => {
   // Simple countdown logic for the Event section
@@ -31,6 +54,15 @@ const Home = () => {
   }, []);
 
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
+
+  // Fetch 3 berita terbaru untuk card frontpage
+  const [latestArticles, setLatestArticles] = useState<Article[]>([]);
+
+  useEffect(() => {
+    axios.get(`${API_URL}/articles`)
+      .then(res => setLatestArticles(res.data.slice(0, 3)))
+      .catch(() => setLatestArticles([]));
+  }, []);
 
   return (
     <div className="bg-white">
@@ -429,31 +461,60 @@ const Home = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              { title: "Suara yang dibungkam: mengungkap kisah keberanian yang terlupakan.", img: "/media/banteng-banjarnegara-mulai-panaskan-mesin-partai-00969umqUf.jpg" },
-              { title: "Dari protes menuju kebijakan: transformasi politik yang nyata.", img: "/media/apel-siaga-dpc-pdip-banjarnegara-jawa-tengah-sabtu-2762020_169.jpeg" },
-              { title: "Bagaimana pertemuan publik membangun kepercayaan masyarakat.", img: "/media/84165_pdip-cegah-stunting.jpeg" },
-            ].map((blog, i) => (
-              <div key={i} className="bg-white rounded-sm overflow-hidden shadow-lg group">
+            {(latestArticles.length > 0
+              ? latestArticles.map((a) => ({
+                  title: a.title,
+                  slug: a.slug,
+                  img: a.imageUrl || PLACEHOLDER_IMG,
+                  category: a.category,
+                  date: new Date(a.createdAt),
+                  tags: (a.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3),
+                }))
+              : fallbackBlogs
+            ).map((blog, i) => (
+              <motion.div
+                key={blog.slug || i}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+                className="bg-white rounded-sm overflow-hidden shadow-lg group"
+              >
                 <div className="relative h-56 overflow-hidden">
-                  <img src={blog.img} alt="Blog" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                  <img src={blog.img} alt={blog.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                   <div className="absolute top-4 right-4 bg-brand-red text-white text-center py-1 px-3 rounded-sm shadow-md">
-                    <span className="block text-xl font-black leading-none">10</span>
-                    <span className="block text-xs uppercase">Sep</span>
+                    <span className="block text-xl font-black leading-none">{blog.date.getDate()}</span>
+                    <span className="block text-xs uppercase">{blog.date.toLocaleDateString('id-ID', { month: 'short' })}</span>
                   </div>
                 </div>
                 <div className="p-6 relative">
                   <div className="flex items-center text-xs text-gray-400 font-bold uppercase tracking-wider mb-3">
-                    <span className="text-brand-red mr-2">Oleh Admin</span>
+                    <span className="text-brand-red mr-2">{blog.category}</span>
                   </div>
-                  <h3 className="font-bold text-xl text-brand-dark group-hover:text-brand-red transition-colors leading-tight mb-4">
-                    <a href="#">{blog.title}</a>
+                  <h3 className="font-bold text-xl text-brand-dark group-hover:text-brand-red transition-colors leading-tight mb-3">
+                    <Link to={blog.slug ? `/kabar/${blog.slug}` : '#'}>{blog.title}</Link>
                   </h3>
-                  <a href="#" className="text-brand-dark font-bold hover:text-brand-red transition-colors inline-flex items-center text-sm uppercase tracking-widest border-b-2 border-brand-red pb-1">
-                    Selengkapnya
-                  </a>
+                  {/* Tagar */}
+                  {blog.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {blog.tags.map((t) => (
+                        <span
+                          key={t}
+                          className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-full text-[10px] font-bold uppercase tracking-wide cursor-pointer hover:bg-brand-red hover:text-white hover:border-brand-red transition-colors"
+                        >
+                          <Tag size={9} />{t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <Link
+                    to={blog.slug ? `/kabar/${blog.slug}` : '#'}
+                    className="text-brand-dark font-bold hover:text-brand-red transition-colors inline-flex items-center text-sm uppercase tracking-widest border-b-2 border-brand-red pb-1"
+                  >
+                    Selengkapnya <ArrowRight size={14} className="ml-1.5" />
+                  </Link>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
           

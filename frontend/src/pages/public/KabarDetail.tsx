@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Calendar, User, ChevronLeft, Tag } from 'lucide-react';
+import DOMPurify from 'dompurify';
 
 interface Article {
   id: number;
@@ -10,6 +11,7 @@ interface Article {
   content: string;
   imageUrl: string | null;
   category: string;
+  tags: string | null;
   createdAt: string;
 }
 
@@ -107,21 +109,31 @@ const KabarDetail = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
-          className="prose prose-lg prose-red max-w-none text-gray-800"
-        >
-          {article.content.split('\n').map((paragraph, index) => (
-            paragraph.trim() ? <p key={index} className="mb-4 leading-relaxed">{paragraph}</p> : <br key={index} />
-          ))}
-        </motion.div>
+          className="article-content max-w-none text-gray-800"
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(article.content) }}
+        />
         
         <div className="mt-16 pt-8 border-t border-gray-200">
           <h3 className="font-bold text-xl mb-4 flex items-center text-brand-dark">
             <Tag size={20} className="mr-2 text-brand-red" />
             Topik Terkait
           </h3>
-          <div className="flex gap-2">
-            <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold uppercase cursor-pointer hover:bg-gray-300">PDI Perjuangan</span>
-            <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold uppercase cursor-pointer hover:bg-gray-300">Banjarnegara</span>
+          <div className="flex flex-wrap gap-2">
+            {article.tags && article.tags.trim()
+              ? article.tags.split(',').filter(t => t.trim()).map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold uppercase cursor-pointer hover:bg-brand-red hover:text-white transition"
+                  >
+                    #{tag.trim()}
+                  </span>
+                ))
+              : (
+                <>
+                  <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold uppercase cursor-pointer hover:bg-gray-300">PDI Perjuangan</span>
+                  <span className="px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-xs font-bold uppercase cursor-pointer hover:bg-gray-300">Banjarnegara</span>
+                </>
+              )}
           </div>
         </div>
       </div>

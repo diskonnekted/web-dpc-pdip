@@ -3,9 +3,12 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import multer from 'multer';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,8 +18,49 @@ dotenv.config();
 const app = express();
 const prisma = new PrismaClient();
 
+// Multer setup for image uploads
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Hanya file gambar (JPG, PNG, WebP, GIF) yang diizinkan'));
+    }
+  },
+});
+
 app.use(cors());
 app.use(express.json());
+
+// Serve uploaded images statically
+app.use('/uploads', express.static(uploadsDir));
+
+// Upload endpoint (cover & inline images)
+app.post('/api/upload', upload.single('image'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json({ url: `${baseUrl}/uploads/${req.file.filename}` });
+});
 
 // Basic health check route
 app.get('/api/health', (req, res) => {
@@ -51,9 +95,25 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // Articles Routes (Public & Admin)
+// ?search=keyword → cari di judul, konten, kategori, dan tagar (case-insensitive via SQLite LIKE)
 app.get('/api/articles', async (req, res) => {
+  const { search } = req.query;
+  const keyword = typeof search === 'string' ? search.trim() : '';
+
   const articles = await prisma.article.findMany({
-    where: { isPublished: true },
+    where: {
+      isPublished: true,
+      ...(keyword
+        ? {
+            OR: [
+              { title: { contains: keyword } },
+              { content: { contains: keyword } },
+              { category: { contains: keyword } },
+              { tags: { contains: keyword } },
+            ],
+          }
+        : {}),
+    },
     orderBy: { createdAt: 'desc' }
   });
   res.json(articles);
@@ -72,16 +132,32 @@ app.get('/api/articles/:slug', async (req, res) => {
 });
 
 app.post('/api/articles', async (req, res) => {
-  const { title, content, category, imageUrl } = req.body;
+  const { title, content, category, imageUrl, tags } = req.body;
   const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
   
   try {
     const article = await prisma.article.create({
-      data: { title, slug, content, category, imageUrl }
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
     });
     res.json(article);
   } catch (error) {
     res.status(400).json({ error: 'Failed to create article' });
+  }
+});
+
+app.put('/api/articles/:id', async (req, res) => {
+  const { id } = req.params;
+  const { title, content, category, imageUrl, tags } = req.body;
+  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+
+  try {
+    const article = await prisma.article.update({
+      where: { id: Number(id) },
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
+    });
+    res.json(article);
+  } catch (error) {
+    res.status(400).json({ error: 'Failed to update article' });
   }
 });
 
@@ -397,6 +473,20 @@ app.delete('/api/multimedia/:id', async (req, res) => {
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete multimedia' });
   }
+});
+
+// Multer error handler (file too large, wrong type, etc.)
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'Ukuran file maksimal 5 MB' });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+  if (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  next();
 });
 
 // Serve Frontend in Production

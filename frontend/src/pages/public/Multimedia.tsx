@@ -34,6 +34,32 @@ const Multimedia = () => {
   const instagramItems = items.filter(i => i.platform === 'INSTAGRAM');
   const tiktokItems = items.filter(i => i.platform === 'TIKTOK');
 
+  // Script di dalam embedCode (blockquote IG/TikTok) tidak dieksekusi via innerHTML.
+  // Muat script embed resmi secara manual dan proses ulang blockquote yang ada.
+  useEffect(() => {
+    if (!items.length) return;
+
+    const srcs = new Set<string>();
+    items.forEach((i) => {
+      i.embedCode.replace(/<script[^>]+src=["']([^"']+)["'][^>]*>/gi, (_, src) => {
+        srcs.add(src);
+        return _;
+      });
+    });
+
+    srcs.forEach((src) => {
+      if (!document.querySelector(`script[src="${src}"]`)) {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.charset = 'utf-8';
+        document.body.appendChild(s);
+      } else if (src.includes('instagram') && (window as any).instgrm?.Embeds) {
+        (window as any).instgrm.Embeds.process();
+      }
+    });
+  }, [items]);
+
   return (
     <div className="bg-gray-50 min-h-screen pb-20">
       {/* Header Banner */}
@@ -109,8 +135,8 @@ const Multimedia = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {instagramItems.map((item) => (
-                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center overflow-hidden">
-                      <div dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
+                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[560px] overflow-hidden">
+                      <div className="w-full" dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
                     </div>
                   ))}
                 </div>
@@ -132,8 +158,8 @@ const Multimedia = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {tiktokItems.map((item) => (
-                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center overflow-hidden">
-                      <div dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
+                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[620px] overflow-hidden">
+                      <div className="w-full" dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
                     </div>
                   ))}
                 </div>
