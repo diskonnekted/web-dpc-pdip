@@ -33,6 +33,74 @@ const FRAKSI_MEMBERS: FraksiMember[] = [
   { no: 7, name: 'Purwono', jabatan: 'Anggota' },
 ];
 
+interface VisiMisiSection {
+  pasal: string;
+  title: string;
+  items: string[];
+}
+
+const VISI_INTRO =
+  'Visi Partai adalah keadaan pada masa depan yang diidamkan oleh Partai, dan oleh karena itu menjadi arah bagi perjuangan Partai. Berdasarkan amanat Pasal 6 Anggaran Dasar Partai PDI Perjuangan, Partai adalah:';
+
+const VISI_ITEMS: string[] = [
+  'Alat perjuangan guna membentuk dan membangun karakter bangsa berdasarkan Pancasila 1 Juni 1945;',
+  'Alat perjuangan untuk melahirkan kehidupan berbangsa dan bernegara yang ber-Ketuhanan, memiliki semangat sosio nasionalisme, dan sosio demokrasi (Tri Sila);',
+  'Alat perjuangan untuk menentang segala bentuk individualisme dan untuk menghidupkan jiwa dan semangat gotong royong dalam kehidupan bermasyarakat, berbangsa dan bernegara (Eka Sila);',
+  'Wadah komunikasi politik, mengembangkan dan memperkuat partisipasi politik warga negara; dan',
+  'Wadah untuk membentuk kader bangsa yang berjiwa pelopor, dan memiliki pemahaman, kemampuan menjabarkan dan melaksanakan ajaran Bung Karno dalam kehidupan bermasyarakat, berbangsa, dan bernegara.',
+];
+
+const MISI_INTRO =
+  'Misi Partai adalah muatan hidup yang diemban oleh partai, sekaligus menjadi dasar pemikiran atas keberlangsungan eksistensi Partai, sebagaimana diamanatkan dalam Pasal 7, 8, 9 dan 10 Anggaran Dasar Partai, yaitu:';
+
+const MISI_SECTIONS: VisiMisiSection[] = [
+  {
+    pasal: 'Pasal 7',
+    title: 'Partai mempunyai tujuan umum',
+    items: [
+      'Mewujudkan cita-cita Proklamasi Kemerdekaan 17 Agustus 1945 sebagaimana dimaksud dalam Pembukaan Undang-Undang Dasar Negara Republik Indonesia Tahun 1945 dalam bentuk mewujudkan masyarakat adil dan makmur dalam bingkai Negara Kesatuan Republik Indonesia yang bersemboyan Bhinneka Tunggal Ika; dan',
+      'Berjuang mewujudkan Indonesia sejahtera berkeadilan sosial yang berdaulat di bidang politik, berdiri di atas kaki sendiri di bidang ekonomi, dan Indonesia yang berkepribadian dalam kebudayaan.',
+    ],
+  },
+  {
+    pasal: 'Pasal 8',
+    title: 'Partai mempunyai tujuan khusus',
+    items: [
+      'Membangun gerakan politik yang bersumber pada kekuatan rakyat untuk mewujudkan kesejahteraan berkeadilan sosial;',
+      'Membangun semangat, mengkonsolidasi kemauan, mengorganisir tindakan dan kekuatan rakyat, mendidik dan menuntun rakyat untuk membangun kesadaran politik dan mengolah semua tenaga rakyat dalam satu gerakan politik untuk mencapai kemerdekaan politik dan ekonomi;',
+      'Memperjuangkan hak rakyat atas politik, ekonomi, sosial dan budaya, terutama demi pemenuhan kebutuhan absolut rakyat, yaitu kebutuhan material berupa sandang, pangan, papan dan kebutuhan spiritual berupa kebudayaan, pendidikan dan kesehatan;',
+      'Berjuang mendapatkan kekuasaan politik secara konstitusional sebagai alat untuk mewujudkan amanat Undang-Undang Dasar Negara Republik Indonesia Tahun 1945, yaitu mewujudkan pemerintahan yang melindungi segenap bangsa Indonesia dan seluruh tumpah darah Indonesia, memajukan kesejahteraan umum, mencerdaskan kehidupan bangsa, serta ikut melaksanakan ketertiban dunia yang berdasarkan kemerdekaan, perdamaian abadi dan keadilan sosial; dan',
+      'Menggalang solidaritas dan membangun kerjasama internasional berdasarkan spirit Dasa Sila Bandung dalam upaya mewujudkan cita-cita Pembukaan Undang-Undang Dasar Negara Republik Indonesia Tahun 1945.',
+    ],
+  },
+  {
+    pasal: 'Pasal 9',
+    title: 'Partai mempunyai fungsi',
+    items: [
+      'Mendidik dan mencerdaskan rakyat agar bertanggung jawab menggunakan hak dan kewajibannya sebagai warga negara;',
+      'Melakukan rekrutmen anggota dan kader Partai untuk ditugaskan dalam struktural Partai, Lembaga-Lembaga Politik dan Lembaga-Lembaga Publik;',
+      'Membentuk kader Partai yang berjiwa pelopor, dan memiliki pemahaman, kemampuan menjabarkan dan melaksanakan ajaran Bung Karno dalam kehidupan bermasyarakat, berbangsa, dan bernegara;',
+      'Menghimpun, merumuskan, dan memperjuangkan aspirasi rakyat menjadi kebijakan pemerintahan negara;',
+      'Menghimpun, membangun dan menggerakkan kekuatan rakyat guna membangun dan mencapai cita-cita masyarakat Pancasila; dan',
+      'Membangun komunikasi politik berlandaskan hakekat dasar kehidupan berpolitik, serta membangun partisipasi politik warga negara.',
+    ],
+  },
+  {
+    pasal: 'Pasal 10',
+    title: 'Partai mempunyai tugas',
+    items: [
+      'Mempertahankan dan mewujudkan cita-cita negara Proklamasi 17 Agustus 1945 di dalam Negara Kesatuan Republik Indonesia;',
+      'Mempertahankan, menyebarluaskan dan melaksanakan Pancasila sebagai dasar, pandangan hidup, tujuan berbangsa dan bernegara;',
+      'Menjabarkan, menyebarluaskan dan membumikan ajaran Bung Karno dalam kehidupan bermasyarakat, berbangsa, dan bernegara;',
+      'Menghimpun dan memperjuangkan aspirasi rakyat berdasarkan ideologi Pancasila 1 Juni 1945 dan Undang-Undang Dasar Negara Republik Indonesia Tahun 1945, serta jalan TRISAKTI sebagai pedoman strategi dan tujuan kebijakan politik Partai;',
+      'Memperjuangkan kebijakan politik Partai menjadi kebijakan politik penyelenggaraan Negara;',
+      'Mempersiapkan kader Partai sebagai petugas Partai dalam jabatan politik dan jabatan publik;',
+      'Mempengaruhi dan mengawasi jalannya penyelenggaraan negara agar senantiasa berdasarkan pada ideologi Pancasila 1 Juni 1945 dan Undang-Undang Dasar Negara Republik Indonesia Tahun 1945, serta jalan TRISAKTI sebagai pedoman strategi dan tujuan kebijakan politik Partai demi terwujudnya pemerintahan yang kuat, efektif, bersih dan berwibawa;',
+      'Sebagai poros kekuatan politik nasional wajib berperan aktif dalam menghidupkan spirit Dasa Sila Bandung untuk membangun konsolidasi dan solidaritas antar bangsa sebagai bentuk perlawanan terhadap liberalisme dan individualisme.',
+    ],
+  },
+];
+
 const Profil = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -190,39 +258,69 @@ const Profil = () => {
                 <div className="text-center mb-16 max-w-3xl mx-auto">
                   <span className="text-brand-red font-bold tracking-widest uppercase mb-2 block">Landasan Gerak</span>
                   <h2 className="text-4xl font-black text-brand-dark uppercase">Visi & Misi</h2>
+                  <p className="text-gray-500 mt-4">
+                    Merujuk pada Anggaran Dasar & Anggaran Rumah Tangga PDI Perjuangan.
+                  </p>
                   <div className="w-24 h-1 bg-brand-red mx-auto mt-6"></div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                  <div className="bg-white p-10 rounded-sm shadow-xl border-t-4 border-brand-red">
-                    <div className="flex items-center space-x-4 mb-8">
-                      <div className="bg-red-50 text-brand-red p-4 rounded-full"><Target size={32} /></div>
-                      <h3 className="text-3xl font-black text-brand-dark uppercase">Visi</h3>
+                {/* Visi */}
+                <div className="max-w-5xl mx-auto bg-white rounded-sm shadow-xl border-t-4 border-brand-red overflow-hidden">
+                  <div className="bg-gradient-to-r from-brand-red to-red-700 px-8 md:px-12 py-8">
+                    <div className="flex items-center space-x-4">
+                      <div className="bg-white/20 text-white p-4 rounded-full"><Target size={32} /></div>
+                      <div>
+                        <span className="text-red-100 text-xs font-bold uppercase tracking-widest">Visi PDI Perjuangan</span>
+                        <h3 className="text-3xl font-black text-white uppercase">Visi</h3>
+                      </div>
                     </div>
-                    <p className="text-xl text-gray-600 leading-relaxed italic font-light">
-                      {f('visiText')}
-                    </p>
                   </div>
-
-                  <div className="bg-white p-10 rounded-sm shadow-xl border-t-4 border-gray-800">
-                    <div className="flex items-center space-x-4 mb-8">
-                      <div className="bg-gray-100 text-gray-800 p-4 rounded-full"><Award size={32} /></div>
-                      <h3 className="text-3xl font-black text-brand-dark uppercase">Misi</h3>
-                    </div>
-                    <ul className="space-y-4">
-                      {(pf?.misiList?.length ? pf.misiList : [
-                        'Mempertahankan dan mewujudkan cita-cita proklamasi 17 Agustus 1945.',
-                        'Menjaga keutuhan Negara Kesatuan Republik Indonesia (NKRI) berlandaskan Pancasila.',
-                        'Membangun tatanan kehidupan bermasyarakat yang berkeadilan sosial.',
-                        'Mengembangkan pemberdayaan ekonomi kerakyatan (Marhaenisme).',
-                        'Mencetak kader-kader pemimpin bangsa yang berintegritas dan melayani rakyat.',
-                      ]).map((item: string, idx: number) => (
-                        <li key={idx} className="flex items-start space-x-3">
-                          <CheckCircle2 className="text-brand-red shrink-0 mt-1" size={20} />
-                          <span className="text-gray-600 text-lg">{item}</span>
+                  <div className="px-8 md:px-12 py-10">
+                    <p className="text-lg text-gray-600 leading-relaxed font-light mb-6">{VISI_INTRO}</p>
+                    <ol className="space-y-4">
+                      {VISI_ITEMS.map((item, idx) => (
+                        <li key={idx} className="flex items-start space-x-4">
+                          <span className="shrink-0 w-8 h-8 rounded-full bg-brand-red text-white font-bold text-sm flex items-center justify-center mt-0.5">
+                            {idx + 1}
+                          </span>
+                          <span className="text-gray-700 text-lg leading-relaxed">{item}</span>
                         </li>
                       ))}
-                    </ul>
+                    </ol>
+                  </div>
+                </div>
+
+                {/* Misi */}
+                <div className="max-w-5xl mx-auto bg-white rounded-sm shadow-xl border-t-4 border-gray-800 overflow-hidden mt-12">
+                  <div className="bg-gradient-to-r from-gray-800 to-gray-900 px-8 md:px-12 py-8">
+                    <div className="flex items-center space-x-4">
+                      <div className="bg-white/10 text-white p-4 rounded-full"><Award size={32} /></div>
+                      <div>
+                        <span className="text-gray-300 text-xs font-bold uppercase tracking-widest">Misi PDI Perjuangan</span>
+                        <h3 className="text-3xl font-black text-white uppercase">Misi</h3>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-8 md:px-12 py-10">
+                    <p className="text-lg text-gray-600 leading-relaxed font-light mb-8">{MISI_INTRO}</p>
+                    <div className="space-y-8">
+                      {MISI_SECTIONS.map((ms) => (
+                        <div key={ms.pasal} className="border-l-4 border-brand-red pl-6">
+                          <span className="inline-block bg-brand-red text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-2">
+                            {ms.pasal}
+                          </span>
+                          <h4 className="text-xl font-black text-brand-dark uppercase mb-4">{ms.title}</h4>
+                          <ul className="space-y-3">
+                            {ms.items.map((item, idx) => (
+                              <li key={idx} className="flex items-start space-x-3">
+                                <CheckCircle2 className="text-brand-red shrink-0 mt-1" size={18} />
+                                <span className="text-gray-700 leading-relaxed">{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
