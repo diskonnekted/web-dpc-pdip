@@ -17,6 +17,22 @@ interface Structure {
 
 const ADART_ICONS = [Compass, Scale, Shield];
 
+interface FraksiMember {
+  no: number;
+  name: string;
+  jabatan: string;
+}
+
+const FRAKSI_MEMBERS: FraksiMember[] = [
+  { no: 1, name: 'Ismawan Setya Handoko, SE', jabatan: 'Ketua' },
+  { no: 2, name: 'Wahju Djatmika, al. bs. A.Md', jabatan: 'Wakil Ketua' },
+  { no: 3, name: 'H. Didi Sunaryo', jabatan: 'Sekretaris' },
+  { no: 4, name: 'H. Anwar, ST', jabatan: 'Anggota' },
+  { no: 5, name: 'Hj. Diah Catur Sri Nurnaeni', jabatan: 'Anggota' },
+  { no: 6, name: 'H. Marno', jabatan: 'Anggota' },
+  { no: 7, name: 'Purwono', jabatan: 'Anggota' },
+];
+
 const Profil = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -331,6 +347,70 @@ const Profil = () => {
                 </section>
               );
             })()}
+
+            {/* Fraksi PDI Perjuangan DPRD */}
+            <section className="py-20 bg-white border-t border-gray-200">
+              <div className="container mx-auto px-4 md:px-8">
+                <div className="text-center mb-12 max-w-4xl mx-auto">
+                  <span className="text-brand-red font-bold tracking-widest uppercase mb-2 block">Di DPRD Kabupaten Banjarnegara</span>
+                  <h2 className="text-3xl md:text-5xl font-black text-brand-dark uppercase leading-tight">
+                    Fraksi PDI Perjuangan
+                  </h2>
+                  <p className="text-gray-500 mt-4 text-sm md:text-base">
+                    DPRD Kabupaten Banjarnegara — Masa Jabatan 2024 - 2029
+                  </p>
+                  <div className="w-24 h-1 bg-brand-red mx-auto mt-6"></div>
+                </div>
+
+                <div className="max-w-4xl mx-auto overflow-hidden rounded-2xl border border-gray-200 shadow-lg">
+                  <div className="bg-brand-dark text-white">
+                    <div className="grid grid-cols-12 items-center px-6 py-4">
+                      <div className="col-span-2 md:col-span-1 text-left">
+                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">No</span>
+                      </div>
+                      <div className="col-span-7 md:col-span-7 text-left">
+                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">Nama</span>
+                      </div>
+                      <div className="col-span-3 md:col-span-4 text-left">
+                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">Jabatan</span>
+                      </div>
+                    </div>
+                  </div>
+                  {FRAKSI_MEMBERS.map((m, idx) => (
+                    <div
+                      key={m.no}
+                      className={`grid grid-cols-12 items-center px-6 py-4 transition-colors ${
+                        idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                      } hover:bg-red-50/60`}
+                    >
+                      <div className="col-span-2 md:col-span-1 text-left">
+                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-brand-red text-white font-bold text-sm">
+                          {m.no}
+                        </span>
+                      </div>
+                      <div className="col-span-7 md:col-span-7 text-left">
+                        <span className="font-bold text-brand-dark text-sm md:text-base">{m.name}</span>
+                      </div>
+                      <div className="col-span-3 md:col-span-4 text-left">
+                        <span
+                          className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                            m.jabatan === 'Ketua'
+                              ? 'bg-brand-red text-white'
+                              : m.jabatan === 'Wakil Ketua'
+                              ? 'bg-brand-red/90 text-white'
+                              : m.jabatan === 'Sekretaris'
+                              ? 'bg-brand-gold text-brand-dark'
+                              : 'bg-gray-200 text-gray-700'
+                          }`}
+                        >
+                          {m.jabatan}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
           </motion.div>
         ) : (
           <motion.div
