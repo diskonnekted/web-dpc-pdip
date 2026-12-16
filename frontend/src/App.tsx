@@ -288,6 +288,23 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
             <p className="text-gray-400 text-sm leading-relaxed mb-6 max-w-md">
               {footerC.description || 'Portal informasi resmi DPC PDI Perjuangan Kabupaten Banjarnegara.'}
             </p>
+            {/* Maskot Barata — emblem bulat identitas partai di footer */}
+            <div className="flex items-center space-x-4 mb-6">
+              <div className="relative shrink-0">
+                <img
+                  src="/Barata_logo_PDIP.jpg"
+                  alt="Barata — Maskot PDI Perjuangan"
+                  className="w-16 h-16 md:w-20 md:h-20 aspect-square object-cover rounded-full ring-2 ring-brand-gold/60 shadow-lg shadow-black/40"
+                />
+                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-brand-gold text-brand-dark text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full shadow whitespace-nowrap">
+                  Maskot Barata
+                </span>
+              </div>
+              <div className="flex flex-col">
+                <span className="font-bold text-brand-gold uppercase tracking-wider text-sm">Banteng Muda Berjuang</span>
+                <span className="text-gray-500 text-xs mt-1">Maskot resmi PDI Perjuangan</span>
+              </div>
+            </div>
             <div className="flex space-x-3 mb-6">
               {footerC.instagram && <a href={footerC.instagram} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition"><Users size={16} /></a>}
               {footerC.youtube && (

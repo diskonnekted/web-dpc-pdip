@@ -210,25 +210,6 @@ const Home = () => {
           />
         </div>
 
-        {/* Maskot Barata — emblem bulat identitas partai di sisi kanan hero */}
-        <motion.div
-          initial={{ opacity: 0, y: 40, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.9, delay: 0.5 }}
-          className="hidden lg:block absolute right-[8%] bottom-[14%] z-10"
-        >
-          <motion.img
-            src="/Barata_logo_PDIP.jpg"
-            alt="Barata — Maskot PDI Perjuangan"
-            animate={{ y: [0, -12, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-            className="w-44 xl:w-56 aspect-square object-cover rounded-full ring-4 ring-brand-gold/60 shadow-2xl shadow-black/40"
-          />
-          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-brand-gold text-brand-dark text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full shadow-lg whitespace-nowrap">
-            Banteng Muda Berjuang
-          </div>
-        </motion.div>
-
         <div className="container mx-auto px-4 md:px-8 relative z-20 w-full">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Left Column: Text Content */}
