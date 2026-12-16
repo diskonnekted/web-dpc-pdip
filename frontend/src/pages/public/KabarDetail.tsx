@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Calendar, User, ChevronLeft, Tag } from 'lucide-react';
+import { Calendar, User, ChevronLeft, Tag, Eye } from 'lucide-react';
 import DOMPurify from 'dompurify';
 
 interface Article {
@@ -12,6 +12,7 @@ interface Article {
   imageUrl: string | null;
   category: string;
   tags: string | null;
+  views: number;
   createdAt: string;
 }
 
@@ -71,6 +72,9 @@ const KabarDetail = () => {
           <div className="mb-6 flex items-center gap-3 text-sm font-bold">
             <span className="bg-brand-red text-white px-3 py-1 rounded-full uppercase tracking-wider text-xs">
               {article.category.replace('-', ' ')}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-gray-500 text-xs font-semibold border border-gray-200 px-3 py-1 rounded-full">
+              <Eye size={12} /> {article.views || 0} dibaca
             </span>
           </div>
 

@@ -1,5 +1,11 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, Clock } from 'lucide-react';
+import { CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const authHeaders = () => ({
+  Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+});
 
 interface Aspiration {
   id: number;
@@ -14,14 +20,23 @@ interface Aspiration {
 const AdminAspirasi = () => {
   const [aspirations, setAspirations] = useState<Aspiration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const fetchAspirations = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/aspirations');
+      const res = await fetch(`${API_URL}/api/aspirations`, { headers: authHeaders() });
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang untuk memuat data.'
+            : 'Gagal memuat data aspirasi.'
+        );
       const data = await res.json();
       setAspirations(data);
-    } catch (error) {
-      console.error(error);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat data aspirasi.');
     } finally {
       setLoading(false);
     }
@@ -32,17 +47,28 @@ const AdminAspirasi = () => {
   }, []);
 
   const handleUpdateStatus = async (id: number, newStatus: string) => {
+    setBusyId(id);
+    setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/aspirations/${id}`, {
+      const res = await fetch(`${API_URL}/api/aspirations/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        fetchAspirations();
-      }
-    } catch (error) {
-      console.error(error);
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang.'
+            : 'Gagal memperbarui status. Coba lagi.'
+        );
+      await fetchAspirations();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memperbarui status.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -54,6 +80,13 @@ const AdminAspirasi = () => {
           <p className="text-gray-500 text-sm mt-1">Pantau dan tindaklanjuti laporan atau saran dari warga.</p>
         </div>
       </div>
+
+      {error && (
+        <div className="flex items-start gap-2 mb-4 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6">
         {loading ? (
@@ -89,8 +122,12 @@ const AdminAspirasi = () => {
                   </div>
                   <div>
                     {asp.status !== 'RESOLVED' && (
-                      <button onClick={() => handleUpdateStatus(asp.id, 'RESOLVED')} className="px-4 py-2 bg-brand-red text-white hover:bg-red-700 rounded-md transition font-bold text-sm">
-                        Tandai Selesai
+                      <button
+                        onClick={() => handleUpdateStatus(asp.id, 'RESOLVED')}
+                        disabled={busyId === asp.id}
+                        className="px-4 py-2 bg-brand-red text-white hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition font-bold text-sm"
+                      >
+                        {busyId === asp.id ? 'Memproses…' : 'Tandai Selesai'}
                       </button>
                     )}
                   </div>

@@ -16,10 +16,19 @@ interface Article {
   imageUrl: string | null;
   tags: string | null;
   isPublished: boolean;
+  views: number;
   createdAt: string;
 }
 
-const emptyForm = { title: '', category: 'Nasional', content: '', imageUrl: '' };
+interface Category {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+const emptyForm = { title: '', category: '', content: '', imageUrl: '' };
+
+const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}` });
 
 const AdminBerita = () => {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -38,6 +47,11 @@ const AdminBerita = () => {
   const [isDraggingCover, setIsDraggingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
+  // Kategori berita
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [newCategory, setNewCategory] = useState('');
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+
   const fetchArticles = async () => {
     setLoading(true);
     try {
@@ -51,8 +65,19 @@ const AdminBerita = () => {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/categories`);
+      setCategories(response.data);
+      setFormData(prev => (prev.category ? prev : { ...prev, category: response.data[0]?.name || '' }));
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
+
   useEffect(() => {
     fetchArticles();
+    fetchCategories();
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -107,6 +132,36 @@ const AdminBerita = () => {
     }
   };
 
+  // ===== Kategori =====
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    if (!name || isAddingCategory) return;
+    setIsAddingCategory(true);
+    try {
+      const res = await axios.post(`${API_URL}/categories`, { name }, { headers: authHeaders() });
+      setCategories(prev => [...prev, res.data].sort((a, b) => a.name.localeCompare(b.name)));
+      setFormData(prev => ({ ...prev, category: res.data.name }));
+      setNewCategory('');
+    } catch (error: any) {
+      alert(error?.response?.data?.error || 'Gagal menambah kategori.');
+    } finally {
+      setIsAddingCategory(false);
+    }
+  };
+
+  const deleteCategory = async (cat: Category) => {
+    if (!window.confirm(`Hapus kategori "${cat.name}"?`)) return;
+    try {
+      await axios.delete(`${API_URL}/categories/${cat.id}`, { headers: authHeaders() });
+      setCategories(prev => prev.filter(c => c.id !== cat.id));
+      if (formData.category === cat.name) {
+        setFormData(prev => ({ ...prev, category: '' }));
+      }
+    } catch (error: any) {
+      alert(error?.response?.data?.error || 'Gagal menghapus kategori.');
+    }
+  };
+
   const resetForm = () => {
     setFormData(emptyForm);
     setTags([]);
@@ -149,12 +204,12 @@ const AdminBerita = () => {
         await axios.put(`${API_URL}/articles/${editingId}`, {
           ...formData,
           tags: tags.join(','),
-        });
+        }, { headers: authHeaders() });
       } else {
         await axios.post(`${API_URL}/articles`, {
           ...formData,
           tags: tags.join(','),
-        });
+        }, { headers: authHeaders() });
       }
       setIsModalOpen(false);
       resetForm();
@@ -170,7 +225,7 @@ const AdminBerita = () => {
   const handleDelete = async (id: number) => {
     if (window.confirm('Apakah Anda yakin ingin menghapus berita ini?')) {
       try {
-        await axios.delete(`${API_URL}/articles/${id}`);
+        await axios.delete(`${API_URL}/articles/${id}`, { headers: authHeaders() });
         fetchArticles(); // Refresh data
       } catch (error) {
         console.error('Error deleting article:', error);
@@ -238,6 +293,7 @@ const AdminBerita = () => {
                     </td>
                     <td className="px-6 py-4">
                       {new Date(article.createdAt).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}
+                      <span className="block text-xs text-gray-400 mt-0.5">{article.views || 0} dibaca</span>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end space-x-2">
@@ -314,15 +370,62 @@ const AdminBerita = () => {
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Kategori</label>
                       <select
                         name="category"
+                        required
                         value={formData.category}
                         onChange={handleInputChange}
                         className="w-full px-4 py-2.5 border border-gray-300 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-brand-red focus:border-brand-red bg-white dark:bg-zinc-800 text-gray-900 dark:text-white"
                       >
-                        <option value="Nasional">Nasional</option>
-                        <option value="Daerah">Daerah</option>
-                        <option value="Kegiatan DPC">Kegiatan DPC</option>
-                        <option value="Opini">Opini</option>
+                        <option value="" disabled>Pilih kategori…</option>
+                        {categories.map(cat => (
+                          <option key={cat.id} value={cat.name}>{cat.name}</option>
+                        ))}
                       </select>
+                      {/* Tambah kategori baru langsung dari form */}
+                      <div className="flex gap-2 mt-2">
+                        <input
+                          type="text"
+                          value={newCategory}
+                          onChange={(e) => setNewCategory(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } }}
+                          className="flex-1 min-w-0 px-3 py-1.5 text-sm border border-gray-300 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-brand-red focus:border-brand-red bg-white dark:bg-zinc-800 text-gray-900 dark:text-white"
+                          placeholder="Kategori baru…"
+                        />
+                        <button
+                          type="button"
+                          onClick={addCategory}
+                          disabled={isAddingCategory || !newCategory.trim()}
+                          className="px-3 py-1.5 text-sm bg-gray-800 dark:bg-zinc-700 text-white rounded-lg hover:bg-brand-red transition-colors flex items-center gap-1 disabled:opacity-50"
+                          title="Tambah kategori baru"
+                        >
+                          {isAddingCategory ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
+                          Tambah
+                        </button>
+                      </div>
+                      {/* Daftar kategori: hapus yang tak terpakai */}
+                      {categories.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {categories.map(cat => (
+                            <span
+                              key={cat.id}
+                              className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${
+                                formData.category === cat.name
+                                  ? 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800/50'
+                                  : 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-zinc-800 dark:text-gray-400 dark:border-zinc-700'
+                              }`}
+                            >
+                              {cat.name}
+                              <button
+                                type="button"
+                                onClick={() => deleteCategory(cat)}
+                                className="hover:text-red-700 dark:hover:text-red-300"
+                                title={`Hapus kategori ${cat.name}`}
+                              >
+                                <X size={11} />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Tagar / Tag */}

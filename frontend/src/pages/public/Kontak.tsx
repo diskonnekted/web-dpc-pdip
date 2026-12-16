@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Mail, Phone, Send, CheckCircle } from 'lucide-react';
+import { useContent, section } from '../../content/useContent';
 
 const Kontak = () => {
+  const content = useContent();
+  const kontakC = section(content, 'cms_kontak');
   const [formData, setFormData] = useState({
     senderName: '',
     phone: '',
@@ -45,7 +48,7 @@ const Kontak = () => {
   return (
     <div className="bg-zinc-50 min-h-screen pb-20">
       {/* 1. Header Banner */}
-      <section className="relative bg-brand-dark text-white pt-32 pb-40 text-center overflow-hidden">
+      <section className="relative bg-brand-red text-white pt-32 pb-40 text-center overflow-hidden">
         {/* Decorative pattern overlay */}
         <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-zinc-50/20 z-0"></div>
@@ -99,9 +102,7 @@ const Kontak = () => {
                   <div>
                     <h5 className="font-bold text-brand-dark text-sm uppercase tracking-wider">Alamat DPC</h5>
                     <p className="text-gray-500 text-sm mt-1 leading-relaxed">
-                      Jl. Letnan Karjono, Parakancanggah,<br />
-                      Kec. Banjarnegara, Kab. Banjarnegara,<br />
-                      Jawa Tengah 53412
+                      {kontakC.address.split('\n').map((line: string, i: number) => (<span key={i}>{line}<br /></span>))}
                     </p>
                   </div>
                 </div>
@@ -113,8 +114,8 @@ const Kontak = () => {
                   <div>
                     <h5 className="font-bold text-brand-dark text-sm uppercase tracking-wider">Email Resmi</h5>
                     <p className="text-gray-500 text-sm mt-1">
-                      <a href="mailto:sekretariat@pdip-banjarnegara.id" className="hover:text-brand-red transition-colors">
-                        sekretariat@pdip-banjarnegara.id
+                      <a href={`mailto:${kontakC.email}`} className="hover:text-brand-red transition-colors">
+                        {kontakC.email}
                       </a>
                     </p>
                   </div>
@@ -127,8 +128,8 @@ const Kontak = () => {
                   <div>
                     <h5 className="font-bold text-brand-dark text-sm uppercase tracking-wider">Kontak Center</h5>
                     <p className="text-gray-500 text-sm mt-1">
-                      (0286) 591234<br />
-                      0812-3456-7890 (WhatsApp)
+                      {kontakC.phone}
+                      {kontakC.wa && (<><br />{kontakC.wa} (WhatsApp)</>)}
                     </p>
                   </div>
                 </div>
@@ -138,7 +139,7 @@ const Kontak = () => {
             {/* Embedded Map */}
             <div className="w-full h-80 rounded-2xl overflow-hidden border-4 border-white shadow-lg shadow-black/5 relative">
               <iframe 
-                src="https://maps.google.com/maps?q=-7.3909213069062,109.70636000185057&t=&z=17&ie=UTF8&iwloc=&output=embed" 
+                src={`https://maps.google.com/maps?q=${kontakC.mapCoords}&t=&z=17&ie=UTF8&iwloc=&output=embed`} 
                 width="100%" 
                 height="100%" 
                 style={{ border: 0 }} 

@@ -1,16 +1,22 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, XCircle, Clock } from 'lucide-react';
+import { CheckCircle, Clock, XCircle, AlertTriangle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const authHeaders = () => ({
+  Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+});
 
 interface Registration {
   id: number;
   fullName: string;
   nik: string;
   nisn: string;
-  schoolName: string;
   programType: string;
+  schoolName: string;
   parentName: string;
-  address: string;
   phoneNumber: string;
+  address: string;
   status: string;
   createdAt: string;
 }
@@ -18,14 +24,23 @@ interface Registration {
 const AdminKipPip = () => {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const fetchRegistrations = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/kippip');
+      const res = await fetch(`${API_URL}/api/kippip`, { headers: authHeaders() });
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang untuk memuat data.'
+            : 'Gagal memuat data pendaftaran.'
+        );
       const data = await res.json();
       setRegistrations(data);
-    } catch (error) {
-      console.error(error);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat data pendaftaran.');
     } finally {
       setLoading(false);
     }
@@ -36,25 +51,36 @@ const AdminKipPip = () => {
   }, []);
 
   const handleUpdateStatus = async (id: number, newStatus: string) => {
+    setBusyId(id);
+    setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/kippip/${id}`, {
+      const res = await fetch(`${API_URL}/api/kippip/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        fetchRegistrations();
-      }
-    } catch (error) {
-      console.error(error);
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang.'
+            : 'Gagal memperbarui status. Coba lagi.'
+        );
+      await fetchRegistrations();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memperbarui status.');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'APPROVED': return <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold flex items-center gap-1"><CheckCircle size={12}/> Disetujui</span>;
-      case 'REJECTED': return <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold flex items-center gap-1"><XCircle size={12}/> Ditolak</span>;
-      default: return <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-bold flex items-center gap-1"><Clock size={12}/> Menunggu</span>;
+      case 'APPROVED': return <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold flex items-center gap-1 w-max"><CheckCircle size={12}/> Disetujui</span>;
+      case 'REJECTED': return <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold flex items-center gap-1 w-max"><XCircle size={12}/> Ditolak</span>;
+      default: return <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-bold flex items-center gap-1 w-max"><Clock size={12}/> Menunggu</span>;
     }
   };
 
@@ -66,6 +92,13 @@ const AdminKipPip = () => {
           <p className="text-gray-500 text-sm mt-1">Kelola data pendaftaran bantuan pendidikan masyarakat.</p>
         </div>
       </div>
+
+      {error && (
+        <div className="flex items-start gap-2 mb-4 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden">
         <div className="overflow-x-auto">
@@ -107,10 +140,20 @@ const AdminKipPip = () => {
                     <td className="p-4 text-right">
                       {reg.status === 'PENDING' && (
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => handleUpdateStatus(reg.id, 'APPROVED')} className="p-2 bg-green-50 text-green-600 hover:bg-green-100 rounded-md transition" title="Setujui">
+                          <button
+                            onClick={() => handleUpdateStatus(reg.id, 'APPROVED')}
+                            disabled={busyId === reg.id}
+                            className="p-2 bg-green-50 text-green-600 hover:bg-green-100 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition"
+                            title="Setujui"
+                          >
                             <CheckCircle size={16} />
                           </button>
-                          <button onClick={() => handleUpdateStatus(reg.id, 'REJECTED')} className="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-md transition" title="Tolak">
+                          <button
+                            onClick={() => handleUpdateStatus(reg.id, 'REJECTED')}
+                            disabled={busyId === reg.id}
+                            className="p-2 bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition"
+                            title="Tolak"
+                          >
                             <XCircle size={16} />
                           </button>
                         </div>

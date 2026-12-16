@@ -91,6 +91,42 @@
 .prose-editor img.ProseMirror-selectednode {
   outline: 2px solid var(--pdi-main);
 }
+
+/* Foto + caption (figure/figcaption) di editor & artikel publik */
+.prose-editor figure,
+.article-content figure {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+.prose-editor figure {
+  border: 1px dashed #d4d4d8;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+.prose-editor figure img,
+.article-content figure img {
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+.article-content figure img {
+  border-radius: 0.5rem;
+}
+.prose-editor figcaption,
+.article-content figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-style: italic;
+  text-align: center;
+  min-height: 1.25rem;
+}
+.prose-editor figcaption::before {
+  content: 'Caption: ';
+  color: #9ca3af;
+  font-style: normal;
+  font-weight: 600;
+}
 .prose-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: #9ca3af;
@@ -142,4 +178,14 @@
   height: auto;
   border-radius: 0.75rem;
   margin: 1rem 0;
+}
+
+/* Ticker berita berjalan (konten diduplikasi 2x agar loop mulus) */
+@keyframes ticker-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-ticker {
+  animation: ticker-scroll 30s linear infinite;
+  width: max-content;
 }

@@ -1,5 +1,11 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, Clock } from 'lucide-react';
+import { CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+const authHeaders = () => ({
+  Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+});
 
 interface Member {
   id: number;
@@ -17,14 +23,23 @@ interface Member {
 const AdminGabung = () => {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const fetchMembers = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/members');
+      const res = await fetch(`${API_URL}/api/members`, { headers: authHeaders() });
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang untuk memuat data pendaftar.'
+            : 'Gagal memuat data pendaftar.'
+        );
       const data = await res.json();
       setMembers(data);
-    } catch (error) {
-      console.error(error);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat data pendaftar.');
     } finally {
       setLoading(false);
     }
@@ -35,17 +50,28 @@ const AdminGabung = () => {
   }, []);
 
   const handleUpdateStatus = async (id: number, newStatus: string) => {
+    setBusyId(id);
+    setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/members/${id}`, {
+      const res = await fetch(`${API_URL}/api/members/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ status: newStatus }),
       });
-      if (res.ok) {
-        fetchMembers();
-      }
-    } catch (error) {
-      console.error(error);
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang.'
+            : 'Gagal memperbarui status. Coba lagi.'
+        );
+      await fetchMembers();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memperbarui status.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -57,6 +83,13 @@ const AdminGabung = () => {
           <p className="text-gray-500 text-sm mt-1">Kelola data pengajuan KTA dari simpatisan.</p>
         </div>
       </div>
+
+      {error && (
+        <div className="flex items-start gap-2 mb-4 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden">
         <div className="overflow-x-auto">
@@ -100,8 +133,12 @@ const AdminGabung = () => {
                     </td>
                     <td className="p-4 text-right">
                       {m.status === 'PENDING' && (
-                        <button onClick={() => handleUpdateStatus(m.id, 'APPROVED')} className="px-3 py-1.5 bg-brand-red text-white hover:bg-red-700 rounded-md transition text-xs font-bold uppercase tracking-wider">
-                          Setujui KTA
+                        <button
+                          onClick={() => handleUpdateStatus(m.id, 'APPROVED')}
+                          disabled={busyId === m.id}
+                          className="px-3 py-1.5 bg-brand-red text-white hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition text-xs font-bold uppercase tracking-wider"
+                        >
+                          {busyId === m.id ? 'Memproses…' : 'Setujui KTA'}
                         </button>
                       )}
                     </td>

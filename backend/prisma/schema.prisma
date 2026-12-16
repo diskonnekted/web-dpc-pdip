@@ -11,6 +11,17 @@ model User {
   id        Int      @id @default(autoincrement())
   username  String   @unique
   password  String
+  name      String   @default("") // nama lengkap pengguna
+  role      String   @default("kader") // admin | pengurus | kader | genz
+  avatar    String?  // URL foto profil; jika kosong pakai logo partai
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique // nama kategori berita, cth: Berita, Kegiatan
+  slug      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -24,6 +35,7 @@ model Article {
   category    String   // "berita", "kegiatan", "siaran-pers"
   tags        String?  // comma-separated tags, e.g. "pilgub,banjarnegara,pdip"
   isPublished Boolean  @default(true)
+  views       Int      @default(0) // counter pembaca, bertambah saat detail dibuka
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -34,6 +46,9 @@ model Structure {
   position  String
   imageUrl  String?
   order     Int      @default(0)
+  quote     String?  // kutipan (biasanya Ketua)
+  termLabel String?  // mis. "Masa Bakti 2025 - 2030"
+  isCore    Boolean  @default(false) // pengurus inti DPC (tampil besar di atas)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -95,4 +110,34 @@ model SocialMediaEmbed {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Gallery {
+  id        Int            @id @default(autoincrement())
+  title     String
+  cover     String
+  isActive  Boolean        @default(true)
+  order     Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  photos    GalleryPhoto[]
+}
+
+model GalleryPhoto {
+  id        Int     @id @default(autoincrement())
+  galleryId Int
+  url       String
+  caption   String?
+  order     Int     @default(0)
+  gallery   Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+}
+
+model PageView {
+  id        Int      @id @default(autoincrement())
+  path      String
+  referrer  String?
+  createdAt DateTime @default(now())
+
+  @@index([path])
+  @@index([createdAt])
 }

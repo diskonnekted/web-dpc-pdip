@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Lock, User, LogIn } from 'lucide-react';
+import { Lock, User, LogIn, Clock } from 'lucide-react';
 
 const Login = () => {
   const [username, setUsername] = useState('');
@@ -9,6 +9,8 @@ const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const sessionExpired = Boolean((location.state as { expired?: boolean } | null)?.expired);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,10 +30,18 @@ const Login = () => {
         throw new Error(data.error || 'Gagal login');
       }
 
-      // Simpan token
+      // Hanya admin & pengurus boleh masuk dasbor
+      if (!['admin', 'pengurus'].includes(data.role)) {
+        throw new Error(`Akun "${data.username}" (role: ${data.role}) tidak memiliki akses ke dasbor admin.`);
+      }
+
+      // Simpan token + identitas
       localStorage.setItem('admin_token', data.token);
       localStorage.setItem('admin_username', data.username);
-      
+      localStorage.setItem('admin_role', data.role);
+      localStorage.setItem('admin_name', data.name || data.username);
+      localStorage.setItem('admin_avatar', data.avatar || '');
+
       // Arahkan ke dasbor
       navigate('/admin');
     } catch (err: any) {
@@ -55,6 +65,11 @@ const Login = () => {
         </div>
         
         <form className="mt-8 space-y-6" onSubmit={handleLogin}>
+          {sessionExpired && (
+            <div className="bg-amber-50 text-amber-700 p-4 rounded-lg text-sm text-center border border-amber-200 font-semibold flex items-center justify-center gap-2">
+              <Clock size={16} /> Sesi berakhir. Silakan login ulang.
+            </div>
+          )}
           {error && (
             <div className="bg-red-50 text-brand-red p-4 rounded-lg text-sm text-center border border-red-100 font-semibold">
               {error}

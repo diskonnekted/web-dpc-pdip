@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
+import { Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import {
   Bold, Italic, Strikethrough, Heading2, Heading3, List, ListOrdered,
-  Quote, Link2, Undo2, Redo2, ImagePlus, Loader2, Link as LinkUnlink
+  Quote, Link2, Undo2, Redo2, ImagePlus, Loader2, Link as LinkUnlink, Captions
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -15,12 +16,43 @@ interface RichTextEditorProps {
   onChange: (html: string) => void;
 }
 
+// Figcaption: teks caption di bawah foto (editable langsung di editor)
+const Figcaption = Node.create({
+  name: 'figcaption',
+  content: 'inline*',
+  marks: '',
+  parseHTML() {
+    return [{ tag: 'figcaption' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['figcaption', mergeAttributes(HTMLAttributes), 0];
+  },
+});
+
+// Figure: foto + caption menjadi satu blok yang tidak terpisah
+const Figure = Node.create({
+  name: 'figure',
+  group: 'block',
+  content: 'image figcaption',
+  defining: true,
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'figure' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['figure', mergeAttributes(HTMLAttributes), 0];
+  },
+});
+
 /** Upload satu file gambar ke backend, kembalikan URL publiknya. */
 export async function uploadImageFile(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('image', file);
   const response = await axios.post(`${API_URL}/upload`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: {
+      'Content-Type': 'multipart/form-data',
+      Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+    },
   });
   return response.data.url as string;
 }
@@ -52,11 +84,14 @@ const ToolbarButton = ({
 const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const figureInputRef = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       Image.configure({ inline: false, allowBase64: false }),
+      Figure,
+      Figcaption,
     ],
     content,
     immediatelyRender: false,
@@ -65,7 +100,7 @@ const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
         class: 'prose-editor focus:outline-none min-h-[280px] px-4 py-3 text-gray-900 dark:text-gray-100',
       },
       // Drag & drop file gambar langsung ke editor
-      handleDrop: (view, event, _slice, moved) => {
+      handleDrop: (_view, event, _slice, moved) => {
         if (moved || !event.dataTransfer?.files?.length) return false;
         const file = event.dataTransfer.files[0];
         if (!file.type.startsWith('image/')) return false;
@@ -74,7 +109,7 @@ const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
         return true;
       },
       // Paste gambar dari clipboard
-      handlePaste: (view, event) => {
+      handlePaste: (_view, event) => {
         const items = event.clipboardData?.items;
         if (!items) return false;
         for (const item of items) {
@@ -110,6 +145,39 @@ const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
   };
 
   const handleImageClick = () => fileInputRef.current?.click();
+
+  const handleFigureClick = () => figureInputRef.current?.click();
+
+  // Foto + caption: pilih file → isi caption → upload → sisip <figure><img><figcaption>
+  const handleFigureInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editor) return;
+    const caption = window.prompt('Caption foto (tampil di bawah foto, bisa diedit nanti):', '') || '';
+    setIsUploading(true);
+    try {
+      const url = await uploadImageFile(file);
+      editor
+        .chain()
+        .focus()
+        .insertContent([
+          {
+            type: 'figure',
+            content: [
+              { type: 'image', attrs: { src: url, alt: caption || 'foto' } },
+              { type: 'figcaption', content: caption ? [{ type: 'text', text: caption }] : [] },
+            ],
+          },
+          { type: 'paragraph' },
+        ])
+        .run();
+    } catch (error: any) {
+      const msg = error?.response?.data?.error || 'Gagal mengunggah gambar.';
+      alert(msg);
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -174,6 +242,9 @@ const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
         <ToolbarButton onClick={handleImageClick} disabled={isUploading} title="Sisipkan Gambar (bisa juga drag & drop / paste)">
           {isUploading ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
         </ToolbarButton>
+        <ToolbarButton onClick={handleFigureClick} disabled={isUploading} title="Foto + Caption (caption diisi manual, tampil di bawah foto)">
+          <Captions size={16} />
+        </ToolbarButton>
         <span className="w-px h-5 bg-gray-300 dark:bg-zinc-700 mx-1" />
         <ToolbarButton onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo">
           <Undo2 size={16} />
@@ -196,6 +267,14 @@ const RichTextEditor = ({ content, onChange }: RichTextEditorProps) => {
         accept="image/jpeg,image/png,image/webp,image/gif"
         className="hidden"
         onChange={handleFileInputChange}
+      />
+
+      <input
+        ref={figureInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={handleFigureInputChange}
       />
     </div>
   );

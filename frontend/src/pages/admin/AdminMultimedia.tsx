@@ -12,6 +12,11 @@ interface Multimedia {
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api';
 
+const authHeaders = () => ({
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+});
+
 /**
  * Konversi input user (URL biasa ATAU kode embed) menjadi HTML embed siap render.
  * - YouTube: link watch / shorts / youtu.be / embed → iframe youtube.com/embed/<id>
@@ -117,7 +122,7 @@ const AdminMultimedia = () => {
       const url = isUpdate ? `${API_BASE}/multimedia/${formData.id}` : `${API_BASE}/multimedia`;
       const res = await fetch(url, {
         method: isUpdate ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           platform: formData.platform,
           title: formData.title,
@@ -146,7 +151,10 @@ const AdminMultimedia = () => {
   const handleDelete = async (id: number) => {
     if (!window.confirm('Hapus konten multimedia ini?')) return;
     try {
-      const res = await fetch(`${API_BASE}/multimedia/${id}`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/multimedia/${id}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
       if (!res.ok) throw new Error('Gagal menghapus');
       fetchItems();
     } catch (error) {

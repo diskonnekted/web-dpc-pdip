@@ -1,32 +1,20 @@
-const CACHE_NAME = 'marhaen-muda-cache-v1';
-const urlsToCache = [
-  '/',
-  '/genz',
-  '/avatar_siti.png',
-  '/avatar_budi.png',
-  '/avatar_windy.png',
-  '/avatar_lia.png',
-  '/avatar_aditya.png',
-  '/logopdip.png'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => {
-        return cache.addAll(urlsToCache);
-      })
-  );
+// Kill switch service worker.
+// SW lama (marhaen-muda-cache-v1) menyimpan index.html secara cache-first,
+// sehingga pengunjung lama menerima HTML basi yang menunjuk asset hash lama
+// yang sudah tidak ada. File ini menghapus semua cache, me-unregister SW,
+// lalu memuat ulang halaman dari jaringan.
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 
-self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        if (response) {
-          return response;
-        }
-        return fetch(event.request);
-      })
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.map((name) => caches.delete(name)));
+      await self.registration.unregister();
+      const clients = await self.clients.matchAll({ type: 'window' });
+      clients.forEach((client) => client.navigate(client.url));
+    })()
   );
 });

@@ -1,15 +1,38 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { Search, X, SearchX } from 'lucide-react';
+import { Search, X, SearchX, Tag, Eye } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/articles';
+const CATEGORIES_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/categories';
 
 const Kabar = () => {
   const [articles, setArticles] = useState<any[]>([]);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState('Semua');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Sinkron filter kategori dengan URL (?category=Nama) — bisa dari link badge berita di Home
+  useEffect(() => {
+    const c = searchParams.get('category');
+    setActiveCategory(c && c !== 'Semua' ? c : 'Semua');
+  }, [searchParams]);
+
+  const applyCategory = (cat: string) => {
+    setActiveCategory(cat);
+    setSearchParams(cat === 'Semua' ? {} : { category: cat });
+  };
+
+  // Daftar kategori dari server
+  useEffect(() => {
+    axios.get(CATEGORIES_URL)
+      .then(res => setCategories(res.data))
+      .catch(() => setCategories([]));
+  }, []);
 
   // Debounce: tunggu 300ms setelah berhenti mengetik baru fetch
   useEffect(() => {
@@ -19,7 +42,9 @@ const Kabar = () => {
 
   useEffect(() => {
     setLoading(true);
-    const params = search ? { search } : {};
+    const params: any = {};
+    if (search) params.search = search;
+    if (activeCategory && activeCategory !== 'Semua') params.category = activeCategory;
     axios.get(API_URL, { params })
       .then(res => {
         setArticles(res.data);
@@ -29,7 +54,7 @@ const Kabar = () => {
         console.error("Error fetching articles:", err);
         setLoading(false);
       });
-  }, [search]);
+  }, [search, activeCategory]);
 
   return (
     <div className="pt-24 pb-20 bg-gray-50 min-h-screen">
@@ -66,6 +91,26 @@ const Kabar = () => {
           )}
         </div>
 
+        {/* Filter Kategori */}
+        {categories.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2 mb-10">
+            {['Semua', ...categories.map(c => c.name)].map(cat => (
+              <button
+                key={cat}
+                onClick={() => applyCategory(cat)}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold transition-all ${
+                  activeCategory === cat
+                    ? 'bg-brand-red text-white shadow-md shadow-red-200'
+                    : 'bg-white text-gray-600 border border-gray-200 hover:border-brand-red hover:text-brand-red'
+                }`}
+              >
+                {cat !== 'Semua' && <Tag size={13} className={activeCategory === cat ? 'text-white' : 'text-brand-red'} />}
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center items-center h-64">
             <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-brand-red"></div>
@@ -88,7 +133,9 @@ const Kabar = () => {
             </div>
           ) : (
             <div className="text-center text-gray-500 py-12 bg-white rounded-xl shadow-sm border border-gray-100">
-              <h3 className="text-xl font-medium">Belum ada berita yang dipublikasikan.</h3>
+              <h3 className="text-xl font-medium">
+                {activeCategory !== 'Semua' ? <>Belum ada berita pada kategori <span className="text-brand-red">{activeCategory}</span>.</> : 'Belum ada berita yang dipublikasikan.'}
+              </h3>
             </div>
           )
         ) : (
@@ -111,7 +158,13 @@ const Kabar = () => {
                   )}
                 </div>
                 <div className="p-6">
-                  <span className="text-xs font-semibold text-brand-red uppercase tracking-wider">{article.category}</span>
+                  <button
+                    onClick={() => applyCategory(article.category)}
+                    className="text-xs font-semibold text-brand-red uppercase tracking-wider hover:text-red-700 hover:underline"
+                    title={`Lihat semua berita ${article.category}`}
+                  >
+                    {article.category}
+                  </button>
                   <h4 className="text-xl font-bold mt-2 mb-3 text-brand-dark">{article.title}</h4>
                   <p className="text-gray-600 text-sm mb-4 line-clamp-3">
                     {article.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}
@@ -129,7 +182,12 @@ const Kabar = () => {
                     </div>
                   )}
                   <div className="flex justify-between items-center mt-4 pt-4 border-t border-gray-100">
-                    <span className="text-xs text-gray-500">{new Date(article.createdAt).toLocaleDateString('id-ID')}</span>
+                    <div className="flex items-center gap-3 text-xs text-gray-500">
+                      <span>{new Date(article.createdAt).toLocaleDateString('id-ID')}</span>
+                      <span className="inline-flex items-center gap-1 text-gray-400" title="Jumlah dibaca">
+                        <Eye size={13} /> {article.views || 0}
+                      </span>
+                    </div>
                     <a href={`/kabar/${article.slug}`} className="text-brand-red font-semibold hover:text-red-700 text-sm">
                       Baca Selengkapnya
                     </a>
