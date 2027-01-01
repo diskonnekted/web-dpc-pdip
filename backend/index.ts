@@ -684,10 +684,26 @@ app.get('/api/kippip', authenticateAdmin, async (req, res) => {
 
 app.put('/api/kippip/:id', authenticateAdmin, async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, selfPhotoUrl, ktpPhotoUrl, supportingDocs } = req.body;
+    const data: any = {};
+    if (status !== undefined) data.status = status;
+
+    // Admin boleh melengkapi foto/dokumen untuk pendaftaran lama (data lama
+    // yang dibuat sebelum fitur upload tersedia).
+    if (selfPhotoUrl !== undefined) data.selfPhotoUrl = selfPhotoUrl;
+    if (ktpPhotoUrl !== undefined) data.ktpPhotoUrl = ktpPhotoUrl;
+    if (supportingDocs !== undefined) {
+      const docs = Array.isArray(supportingDocs) ? supportingDocs : [];
+      data.supportingDocs = docs.length > 0 ? JSON.stringify(docs) : null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: 'Tidak ada perubahan yang dikirim' });
+    }
+
     const updated = await prisma.registrationKipPip.update({
       where: { id: Number(req.params.id) },
-      data: { status }
+      data
     });
     res.json(updated);
   } catch (error) {
@@ -740,10 +756,25 @@ app.get('/api/members', authenticateAdmin, async (req, res) => {
 
 app.put('/api/members/:id', authenticateAdmin, async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, selfPhotoUrl, ktpPhotoUrl, supportingDocs } = req.body;
+    const data: any = {};
+    if (status !== undefined) data.status = status;
+
+    // Admin boleh melengkapi foto/dokumen untuk pendaftaran lama.
+    if (selfPhotoUrl !== undefined) data.selfPhotoUrl = selfPhotoUrl;
+    if (ktpPhotoUrl !== undefined) data.ktpPhotoUrl = ktpPhotoUrl;
+    if (supportingDocs !== undefined) {
+      const docs = Array.isArray(supportingDocs) ? supportingDocs : [];
+      data.supportingDocs = docs.length > 0 ? JSON.stringify(docs) : null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: 'Tidak ada perubahan yang dikirim' });
+    }
+
     const updated = await prisma.memberRegistration.update({
       where: { id: Number(req.params.id) },
-      data: { status }
+      data
     });
     res.json(updated);
   } catch (error) {

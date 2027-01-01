@@ -8,6 +8,7 @@ import {
   Search,
 } from 'lucide-react';
 import DetailModal, { DetailRow } from '../../components/DetailModal';
+import AdminAttachmentEditor from '../../components/AdminAttachmentEditor';
 import { exportToExcel, formatDateTimeId, formatDateId, fileStamp } from '../../lib/excel';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -54,6 +55,10 @@ const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Menunggu Verifikasi',
 };
 
+/** Apakah baris punya minimal satu lampiran (foto diri / KTP / dokumen)? */
+const hasAttachment = (m: Member) =>
+  !!m.selfPhotoUrl || !!m.ktpPhotoUrl || parseDocs(m.supportingDocs).length > 0;
+
 const AdminGabung = () => {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +66,8 @@ const AdminGabung = () => {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [detail, setDetail] = useState<Member | null>(null);
   const [query, setQuery] = useState('');
+  const [busyAttach, setBusyAttach] = useState(false);
+  const [attachMsg, setAttachMsg] = useState<string | null>(null);
 
   const fetchMembers = async () => {
     try {
@@ -109,6 +116,45 @@ const AdminGabung = () => {
       setError(e instanceof Error ? e.message : 'Gagal memperbarui status.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  /* ---------- Simpan lampiran (foto/dokumen) untuk data lama ---------- */
+  const handleSaveAttachments = async (
+    id: number,
+    patch: {
+      selfPhotoUrl?: string | null;
+      ktpPhotoUrl?: string | null;
+      supportingDocs?: DocItem[];
+    }
+  ) => {
+    setBusyAttach(true);
+    setAttachMsg(null);
+    try {
+      const body: any = {};
+      if (patch.selfPhotoUrl !== undefined) body.selfPhotoUrl = patch.selfPhotoUrl;
+      if (patch.ktpPhotoUrl !== undefined) body.ktpPhotoUrl = patch.ktpPhotoUrl;
+      if (patch.supportingDocs !== undefined) body.supportingDocs = patch.supportingDocs;
+
+      const res = await fetch(`${API_URL}/api/members/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok)
+        throw new Error(
+          res.status === 401
+            ? 'Sesi berakhir — silakan login ulang untuk menyimpan lampiran.'
+            : 'Gagal menyimpan lampiran. Coba lagi.'
+        );
+      const updated: Member = await res.json();
+      setMembers((rows) => rows.map((r) => (r.id === id ? { ...r, ...updated } : r)));
+      setDetail((d) => (d && d.id === id ? { ...d, ...updated } : d));
+      setAttachMsg('Lampiran tersimpan.');
+    } catch (e) {
+      setAttachMsg(e instanceof Error ? e.message : 'Gagal menyimpan lampiran.');
+    } finally {
+      setBusyAttach(false);
     }
   };
 
@@ -219,7 +265,7 @@ const AdminGabung = () => {
                       <div className="font-bold text-gray-800 dark:text-white">{m.fullName}</div>
                       <div className="text-xs text-gray-500">NIK: {m.nik}</div>
                       <div className="text-xs text-gray-500">Lahir: {m.dob}</div>
-                      {(m.selfPhotoUrl || m.ktpPhotoUrl) && (
+                      {hasAttachment(m) ? (
                         <div className="flex items-center gap-2 mt-2">
                           {m.selfPhotoUrl && (
                             <a href={m.selfPhotoUrl} target="_blank" rel="noreferrer" title="Foto Diri">
@@ -232,6 +278,13 @@ const AdminGabung = () => {
                             </a>
                           )}
                         </div>
+                      ) : (
+                        <span
+                          title="Data dibuat sebelum fitur unggah foto tersedia. Buka Lihat Detail untuk menambahkan lampiran."
+                          className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-gray-400 border border-dashed border-gray-300 dark:border-zinc-600"
+                        >
+                          Tanpa Lampiran (data lama)
+                        </span>
                       )}
                       {(() => {
                         const docs = parseDocs(m.supportingDocs);
@@ -351,57 +404,36 @@ const AdminGabung = () => {
               <DetailRow label="Tanggal Daftar" value={formatDateTimeId(detail.createdAt)} />
             </dl>
 
-            {(detail.selfPhotoUrl || detail.ktpPhotoUrl) && (
-              <div className="mt-6">
-                <h4 className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold mb-2">
-                  Foto
-                </h4>
-                <div className="flex flex-wrap gap-4">
-                  {detail.selfPhotoUrl && (
-                    <a href={detail.selfPhotoUrl} target="_blank" rel="noreferrer" className="group">
-                      <img
-                        src={detail.selfPhotoUrl}
-                        alt="Foto Diri"
-                        className="w-28 h-28 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 group-hover:opacity-80 transition"
-                      />
-                      <p className="text-[11px] text-gray-500 mt-1 text-center">Foto Diri</p>
-                    </a>
-                  )}
-                  {detail.ktpPhotoUrl && (
-                    <a href={detail.ktpPhotoUrl} target="_blank" rel="noreferrer" className="group">
-                      <img
-                        src={detail.ktpPhotoUrl}
-                        alt="Foto KTP"
-                        className="w-44 h-28 rounded-lg object-cover border border-gray-200 dark:border-zinc-700 group-hover:opacity-80 transition"
-                      />
-                      <p className="text-[11px] text-gray-500 mt-1 text-center">Foto KTP</p>
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+            <div className="mt-6 flex items-center gap-3">
+              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                Lampiran
+              </span>
+              {!hasAttachment(detail) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 dark:bg-zinc-700 text-gray-500 dark:text-gray-400 border border-dashed border-gray-300 dark:border-zinc-600">
+                  Tanpa Lampiran (data lama)
+                </span>
+              )}
+              {attachMsg && (
+                <span
+                  className={`text-xs ${
+                    attachMsg.includes('Gagal') || attachMsg.includes('Sesi')
+                      ? 'text-red-600'
+                      : 'text-green-600'
+                  }`}
+                >
+                  {attachMsg}
+                </span>
+              )}
+            </div>
 
-            {detailDocs.length > 0 && (
-              <div className="mt-6">
-                <h4 className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold mb-2">
-                  Dokumen Pendukung ({detailDocs.length})
-                </h4>
-                <ul className="space-y-2">
-                  {detailDocs.map((d, i) => (
-                    <li key={d.url + i}>
-                      <a
-                        href={d.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-2 text-sm text-brand-red hover:underline break-all"
-                      >
-                        📎 {d.name || `Dokumen ${i + 1}`}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <AdminAttachmentEditor
+              folder="members"
+              selfPhotoUrl={detail.selfPhotoUrl || null}
+              ktpPhotoUrl={detail.ktpPhotoUrl || null}
+              supportingDocs={detailDocs}
+              disabled={busyAttach}
+              onChange={(patch) => handleSaveAttachments(detail.id, patch)}
+            />
           </>
         )}
       </DetailModal>
