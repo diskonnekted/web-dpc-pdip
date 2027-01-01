@@ -288,6 +288,72 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
   }
 });
 
+// Profil akun sendiri (siapa pun yang sedang login di dasbor)
+const getTokenPayload = (req: any): any => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    return jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+  } catch {
+    return null;
+  }
+};
+
+app.get('/api/auth/me', (req: any, res) => {
+  const payload = getTokenPayload(req);
+  if (!payload) {
+    return res.status(401).json({ error: 'Token tidak valid atau sudah kedaluwarsa.' });
+  }
+  prisma.user
+    .findUnique({
+      where: { id: payload.id },
+      select: { id: true, username: true, name: true, role: true, avatar: true, createdAt: true },
+    })
+    .then((user) => {
+      if (!user) return res.status(404).json({ error: 'Akun tidak ditemukan' });
+      res.json({
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        role: user.role,
+        avatar: user.avatar,
+        createdAt: user.createdAt,
+      });
+    })
+    .catch(() => res.status(500).json({ error: 'Terjadi kesalahan pada server' }));
+});
+
+// Ubah profil sendiri (nama, avatar, dan password opsional)
+app.put('/api/auth/me', async (req: any, res) => {
+  const payload = getTokenPayload(req);
+  if (!payload) {
+    return res.status(401).json({ error: 'Token tidak valid atau sudah kedaluwarsa.' });
+  }
+  const { name, avatar, password } = req.body || {};
+  try {
+    const data: any = {};
+    if (typeof name === 'string' && name.trim()) data.name = name.trim();
+    if (typeof avatar === 'string') data.avatar = avatar;
+    if (password) {
+      if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({ error: 'Password minimal 8 karakter' });
+      }
+      data.password = await bcrypt.hash(password, 10);
+    }
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: 'Tidak ada perubahan yang dikirim' });
+    }
+    const updated = await prisma.user.update({
+      where: { id: payload.id },
+      data,
+      select: { id: true, username: true, name: true, role: true, avatar: true, createdAt: true },
+    });
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: 'Terjadi kesalahan pada server' });
+  }
+});
+
 // ============ Manajemen User (khusus admin) ============
 const VALID_ROLES = ['admin', 'pengurus', 'kader', 'genz'];
 

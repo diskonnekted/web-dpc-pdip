@@ -5,8 +5,8 @@ import Home from './pages/public/Home';
 import Kabar from './pages/public/Kabar';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User, PenSquare, Images, Phone, Mail, Lock } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User, PenSquare, Images, Phone, Mail, Lock, ChevronDown } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
 import { useYouthModeStore } from './store/youthModeStore';
 import { useContent } from './content/useContent';
 
@@ -404,6 +404,27 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     return <Navigate to="/admin" replace />;
   }
 
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [profileMenuOpen]);
+
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_username');
@@ -486,12 +507,62 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             )}
           </h1>
           <div className="flex items-center space-x-4">
-            <img
-              src={localStorage.getItem('admin_avatar') || '/logopdip.png'}
-              alt={`Avatar ${adminUsername}`}
-              className="w-9 h-9 rounded-full object-cover border-2 border-brand-red/30 bg-white"
-              onError={(e) => { (e.target as HTMLImageElement).src = '/logopdip.png'; }}
-            />
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                title="Profil & Keluar"
+                className="flex items-center space-x-2 rounded-full pl-2 pr-1 py-1 border border-transparent hover:border-brand-red/30 hover:bg-brand-red/5 transition focus:outline-none focus:ring-2 focus:ring-brand-red/30"
+              >
+                <img
+                  src={localStorage.getItem('admin_avatar') || '/logopdip.png'}
+                  alt={`Avatar ${adminUsername}`}
+                  className="w-9 h-9 rounded-full object-cover border-2 border-brand-red/30 bg-white"
+                  onError={(e) => { (e.target as HTMLImageElement).src = '/logopdip.png'; }}
+                />
+                <ChevronDown
+                  size={16}
+                  className={`text-gray-500 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-zinc-800 rounded-xl shadow-xl border border-gray-200 dark:border-zinc-700 overflow-hidden z-50"
+                >
+                  <div className="px-4 py-3 border-b border-gray-100 dark:border-zinc-700">
+                    <p className="font-bold text-sm text-gray-800 dark:text-gray-100 truncate">{adminName}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">@{adminUsername}</p>
+                    {adminRole && (
+                      <span className="mt-1 inline-block text-[10px] bg-brand-red/10 text-brand-red px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
+                        {adminRole}
+                      </span>
+                    )}
+                  </div>
+                  <Link
+                    to="/admin/profil-saya"
+                    role="menuitem"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="flex items-center space-x-2 px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-brand-red/5 hover:text-brand-red transition"
+                  >
+                    <User size={16} />
+                    <span className="font-medium">Lihat Profil</span>
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="flex items-center space-x-2 px-4 py-3 w-full text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-red-50 hover:text-brand-red transition border-t border-gray-100 dark:border-zinc-700"
+                  >
+                    <LogOut size={16} />
+                    <span className="font-medium">Keluar</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -533,6 +604,7 @@ import AdminFraksi from './pages/admin/AdminFraksi';
 import AdminPengaturan from './pages/admin/AdminPengaturan';
 import AdminKontenLanding from './pages/admin/AdminKontenLanding';
 import AdminProfil from './pages/admin/AdminProfil';
+import AdminProfilSaya from './pages/admin/AdminProfilSaya';
 import AdminUser from './pages/admin/AdminUser';
 import AdminMultimedia from './pages/admin/AdminMultimedia';
 import AdminGaleri from './pages/admin/AdminGaleri';
@@ -594,6 +666,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin/struktur': 'Struktur — Admin',
   '/admin/fraksi': 'Fraksi — Admin',
   '/admin/pengaturan': 'Pengaturan — Admin',
+  '/admin/profil-saya': 'Profil Saya — Admin',
 };
 const BASE_TITLE = 'PDI Perjuangan Banjarnegara';
 
@@ -659,6 +732,7 @@ function App() {
         <Route path="/admin/struktur" element={<AdminLayout><AdminStruktur /></AdminLayout>} />
         <Route path="/admin/fraksi" element={<AdminLayout><AdminFraksi /></AdminLayout>} />
         <Route path="/admin/pengaturan" element={<AdminLayout><AdminPengaturan /></AdminLayout>} />
+        <Route path="/admin/profil-saya" element={<AdminLayout><AdminProfilSaya /></AdminLayout>} />
       </Routes>
       </ErrorBoundary>
     </Router>
