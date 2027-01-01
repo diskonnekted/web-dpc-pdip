@@ -580,6 +580,70 @@ app.delete('/api/structures/:id', authenticateAdmin, async (req, res) => {
   }
 });
 
+// Fraksi Member Routes (Fraksi PDI Perjuangan DPRD)
+app.get('/api/fraksi', async (req, res) => {
+  try {
+    const members = await prisma.fraksiMember.findMany({
+      orderBy: { order: 'asc' }
+    });
+    res.json(members);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch fraksi members' });
+  }
+});
+
+app.post('/api/fraksi', authenticateAdmin, async (req, res) => {
+  try {
+    const { name, position, imageUrl, order, quote, termLabel, isFeatured } = req.body;
+    const newItem = await prisma.fraksiMember.create({
+      data: {
+        name,
+        position,
+        imageUrl,
+        order: order || 0,
+        quote,
+        termLabel,
+        isFeatured: !!isFeatured
+      }
+    });
+    res.status(201).json(newItem);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to create fraksi member' });
+  }
+});
+
+app.put('/api/fraksi/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const { name, position, imageUrl, order, quote, termLabel, isFeatured } = req.body;
+    const updated = await prisma.fraksiMember.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        name,
+        position,
+        imageUrl,
+        order,
+        quote,
+        termLabel,
+        isFeatured: !!isFeatured
+      }
+    });
+    res.json(updated);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to update fraksi member' });
+  }
+});
+
+app.delete('/api/fraksi/:id', authenticateAdmin, async (req, res) => {
+  try {
+    await prisma.fraksiMember.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete fraksi member' });
+  }
+});
+
 // Settings Routes
 app.get('/api/settings', async (req, res) => {
   try {

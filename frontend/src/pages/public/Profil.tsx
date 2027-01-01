@@ -18,20 +18,17 @@ interface Structure {
 const ADART_ICONS = [Compass, Scale, Shield];
 
 interface FraksiMember {
-  no: number;
+  id: number;
   name: string;
-  jabatan: string;
+  position: string;
+  imageUrl: string | null;
+  order: number;
+  quote?: string | null;
+  termLabel?: string | null;
+  isFeatured?: boolean;
 }
 
-const FRAKSI_MEMBERS: FraksiMember[] = [
-  { no: 1, name: 'Ismawan Setya Handoko, SE', jabatan: 'Ketua' },
-  { no: 2, name: 'Wahju Djatmika, al. bs. A.Md', jabatan: 'Wakil Ketua' },
-  { no: 3, name: 'H. Didi Sunaryo', jabatan: 'Sekretaris' },
-  { no: 4, name: 'H. Anwar, ST', jabatan: 'Anggota' },
-  { no: 5, name: 'Hj. Diah Catur Sri Nurnaeni', jabatan: 'Anggota' },
-  { no: 6, name: 'H. Marno', jabatan: 'Anggota' },
-  { no: 7, name: 'Purwono', jabatan: 'Anggota' },
-];
+// Data fraksi dimuat dari backend (/api/fraksi) dan dikelola lewat dasbor admin.
 
 interface VisiMisiSection {
   pasal: string;
@@ -106,6 +103,7 @@ const Profil = () => {
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'tentang' | 'adart'>('tentang');
   const [structures, setStructures] = useState<Structure[]>([]);
+  const [fraksi, setFraksi] = useState<FraksiMember[]>([]);
 
   // Konten halaman profil dari CMS (dasbor admin: Konten Profil)
   const content = useContent();
@@ -126,6 +124,13 @@ const Profil = () => {
       .then(res => res.json())
       .then((data) => setStructures(Array.isArray(data) ? data : []))
       .catch(() => setStructures([]));
+  }, []);
+
+  useEffect(() => {
+    fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/fraksi')
+      .then(res => res.json())
+      .then((data) => setFraksi(Array.isArray(data) ? data : []))
+      .catch(() => setFraksi([]));
   }, []);
 
   return (
@@ -447,68 +452,92 @@ const Profil = () => {
             })()}
 
             {/* Fraksi PDI Perjuangan DPRD */}
-            <section className="py-20 bg-white border-t border-gray-200">
-              <div className="container mx-auto px-4 md:px-8">
-                <div className="text-center mb-12 max-w-4xl mx-auto">
-                  <span className="text-brand-red font-bold tracking-widest uppercase mb-2 block">Di DPRD Kabupaten Banjarnegara</span>
-                  <h2 className="text-3xl md:text-5xl font-black text-brand-dark uppercase leading-tight">
-                    Fraksi PDI Perjuangan
-                  </h2>
-                  <p className="text-gray-500 mt-4 text-sm md:text-base">
-                    DPRD Kabupaten Banjarnegara — Masa Jabatan 2024 - 2029
-                  </p>
-                  <div className="w-24 h-1 bg-brand-red mx-auto mt-6"></div>
-                </div>
+            {fraksi.length > 0 && (() => {
+              const sorted = [...fraksi].sort((a, b) => a.order - b.order);
+              const featured = sorted.find(m => m.isFeatured) || sorted[0];
+              const rest = sorted.filter(m => m !== featured);
+              return (
+                <section className="py-20 bg-brand-dark text-white relative overflow-hidden border-t border-zinc-800">
+                  <div className="absolute inset-0 opacity-5 bg-[url('/logopdip.png')] bg-center bg-no-repeat bg-contain pointer-events-none"></div>
+                  <div className="container mx-auto px-4 md:px-8 relative z-10">
+                    <div className="text-center mb-16 max-w-3xl mx-auto">
+                      <span className="text-brand-gold font-bold tracking-widest uppercase mb-2 block">Di DPRD Kabupaten Banjarnegara</span>
+                      <h2 className="text-4xl font-black uppercase">Fraksi PDI Perjuangan</h2>
+                      <div className="w-24 h-1 bg-brand-gold mx-auto mt-6"></div>
+                      {featured?.termLabel && (
+                        <p className="text-gray-400 mt-4">{featured.termLabel}</p>
+                      )}
+                    </div>
 
-                <div className="max-w-4xl mx-auto overflow-hidden rounded-2xl border border-gray-200 shadow-lg">
-                  <div className="bg-brand-dark text-white">
-                    <div className="grid grid-cols-12 items-center px-6 py-4">
-                      <div className="col-span-2 md:col-span-1 text-left">
-                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">No</span>
+                    {/* Ketua Fraksi - Kartu Utama */}
+                    {featured && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 30 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.5 }}
+                        className="max-w-5xl mx-auto bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700 rounded-2xl overflow-hidden shadow-2xl mb-8"
+                      >
+                        <div className="flex flex-col md:flex-row">
+                          <div className="md:w-2/5 bg-zinc-800">
+                            {featured.imageUrl ? (
+                              <img src={featured.imageUrl} alt={featured.name} className="w-full h-80 md:h-full object-cover object-top" />
+                            ) : (
+                              <div className="w-full h-80 md:h-full flex items-center justify-center text-7xl font-black text-brand-red/30">{featured.name.charAt(0)}</div>
+                            )}
+                          </div>
+                          <div className="md:w-3/5 p-8 md:p-10 flex flex-col justify-center">
+                            <span className="inline-block self-start bg-brand-gold text-brand-dark text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-4">
+                              {featured.position}
+                            </span>
+                            <h3 className="text-3xl md:text-4xl font-black mb-2">{featured.name}</h3>
+                            <p className="text-brand-gold font-semibold mb-6">{featured.termLabel || 'Fraksi PDI Perjuangan DPRD Kabupaten Banjarnegara'}</p>
+                            {featured.quote && (
+                              <div className="relative pl-6 border-l-4 border-brand-red">
+                                <span className="absolute -left-3 -top-4 text-6xl text-brand-red/30 font-serif select-none">&ldquo;</span>
+                                <p className="text-gray-300 italic leading-relaxed">{featured.quote}</p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {/* Anggota Fraksi */}
+                    {rest.length > 0 && (
+                      <div>
+                        <div className="text-center mb-8">
+                          <h3 className="text-2xl font-black uppercase text-gray-300">Anggota Fraksi</h3>
+                          <div className="w-16 h-0.5 bg-brand-red mx-auto mt-3"></div>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                          {rest.map((m, idx) => (
+                            <motion.div
+                              key={m.id}
+                              initial={{ opacity: 0, y: 20 }}
+                              whileInView={{ opacity: 1, y: 0 }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 0.4, delay: idx * 0.05 }}
+                              className="bg-zinc-800/60 border border-zinc-700/60 rounded-xl p-5 text-center hover:border-brand-gold/50 transition-colors"
+                            >
+                              <div className="w-20 h-20 mx-auto rounded-full overflow-hidden bg-zinc-700 mb-3">
+                                {m.imageUrl ? (
+                                  <img src={m.imageUrl} alt={m.name} className="w-full h-full object-cover" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-brand-gold/70">{m.name.charAt(0)}</div>
+                                )}
+                              </div>
+                              <h5 className="font-bold text-sm">{m.name}</h5>
+                              <p className="text-brand-gold text-xs mt-1">{m.position}</p>
+                            </motion.div>
+                          ))}
+                        </div>
                       </div>
-                      <div className="col-span-7 md:col-span-7 text-left">
-                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">Nama</span>
-                      </div>
-                      <div className="col-span-3 md:col-span-4 text-left">
-                        <span className="font-bold text-brand-gold uppercase tracking-wider text-xs md:text-sm">Jabatan</span>
-                      </div>
-                    </div>
+                    )}
                   </div>
-                  {FRAKSI_MEMBERS.map((m, idx) => (
-                    <div
-                      key={m.no}
-                      className={`grid grid-cols-12 items-center px-6 py-4 transition-colors ${
-                        idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                      } hover:bg-red-50/60`}
-                    >
-                      <div className="col-span-2 md:col-span-1 text-left">
-                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-brand-red text-white font-bold text-sm">
-                          {m.no}
-                        </span>
-                      </div>
-                      <div className="col-span-7 md:col-span-7 text-left">
-                        <span className="font-bold text-brand-dark text-sm md:text-base">{m.name}</span>
-                      </div>
-                      <div className="col-span-3 md:col-span-4 text-left">
-                        <span
-                          className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                            m.jabatan === 'Ketua'
-                              ? 'bg-brand-red text-white'
-                              : m.jabatan === 'Wakil Ketua'
-                              ? 'bg-brand-red/90 text-white'
-                              : m.jabatan === 'Sekretaris'
-                              ? 'bg-brand-gold text-brand-dark'
-                              : 'bg-gray-200 text-gray-700'
-                          }`}
-                        >
-                          {m.jabatan}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
+                </section>
+              );
+            })()}
           </motion.div>
         ) : (
           <motion.div

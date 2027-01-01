@@ -415,6 +415,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     { name: 'Layanan Aspirasi', path: '/admin/aspirasi', icon: <Users size={20} /> },
     { name: 'Kelola Berita', path: '/admin/berita', icon: <FileText size={20} /> },
     { name: 'Struktur Organisasi', path: '/admin/struktur', icon: <Users size={20} /> },
+    { name: 'Fraksi PDI Perjuangan', path: '/admin/fraksi', icon: <Users size={20} /> },
     { name: 'Pengaturan', path: '/admin/pengaturan', icon: <Settings size={20} /> },
     { name: 'Manajemen User', path: '/admin/user', icon: <User size={20} />, adminOnly: true },
   ];
@@ -513,6 +514,7 @@ import AdminKipPip from './pages/admin/AdminKipPip';
 import AdminGabung from './pages/admin/AdminGabung';
 import AdminAspirasi from './pages/admin/AdminAspirasi';
 import AdminStruktur from './pages/admin/AdminStruktur';
+import AdminFraksi from './pages/admin/AdminFraksi';
 import AdminPengaturan from './pages/admin/AdminPengaturan';
 import AdminKontenLanding from './pages/admin/AdminKontenLanding';
 import AdminProfil from './pages/admin/AdminProfil';
@@ -586,6 +588,7 @@ function App() {
         <Route path="/admin/gabung" element={<AdminLayout><AdminGabung /></AdminLayout>} />
         <Route path="/admin/aspirasi" element={<AdminLayout><AdminAspirasi /></AdminLayout>} />
         <Route path="/admin/struktur" element={<AdminLayout><AdminStruktur /></AdminLayout>} />
+        <Route path="/admin/fraksi" element={<AdminLayout><AdminFraksi /></AdminLayout>} />
         <Route path="/admin/pengaturan" element={<AdminLayout><AdminPengaturan /></AdminLayout>} />
       </Routes>
     </Router>

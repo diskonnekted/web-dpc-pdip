@@ -53,6 +53,19 @@ model Structure {
   updatedAt DateTime @updatedAt
 }
 
+model FraksiMember {
+  id        Int      @id @default(autoincrement())
+  name      String
+  position  String   // Jabatan: Ketua, Wakil Ketua, Sekretaris, Anggota, dst.
+  imageUrl  String?  // foto anggota
+  order     Int      @default(0)
+  quote     String?  // kutipan/komentar (opsional)
+  termLabel String?  // mis. "Masa Jabatan 2024 - 2029"
+  isFeatured Boolean @default(false) // tampil sebagai kartu utama (Ketua Fraksi)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Setting {
   id        Int      @id @default(autoincrement())
   key       String   @unique
