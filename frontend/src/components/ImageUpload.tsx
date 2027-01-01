@@ -27,8 +27,8 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, previewClass
       setError('File harus berupa gambar (JPG, PNG, WebP, GIF).');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Ukuran gambar maksimal 5 MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Ukuran gambar maksimal 2 MB.');
       return;
     }
     setUploading(true);
@@ -105,7 +105,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, previewClass
               <span className="text-sm text-gray-500 dark:text-gray-400">
                 Klik atau tarik-lepas gambar di sini
               </span>
-              <span className="text-xs text-gray-400">JPG, PNG, WebP, GIF · maks 5 MB</span>
+              <span className="text-xs text-gray-400">JPG, PNG, WebP, GIF · maks 2 MB</span>
             </>
           )}
         </button>

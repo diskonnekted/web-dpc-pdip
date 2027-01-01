@@ -381,6 +381,7 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
 
 // Modern Admin Layout
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
+  const adminLocation = useLocation();
   const token = localStorage.getItem('admin_token');
   const adminUsername = localStorage.getItem('admin_username') || 'Admin';
   const adminRole = localStorage.getItem('admin_role') || '';
@@ -393,6 +394,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
   if (!token) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Guard route khusus admin (mis. Manajemen User) — pengurus dialihkan ke dashboard
+  if (adminRole !== 'admin' && adminLocation.pathname.startsWith('/admin/user')) {
+    return <Navigate to="/admin" replace />;
   }
 
   const handleLogout = () => {
@@ -435,16 +441,22 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         </div>
         
         <nav className="flex-grow p-4 space-y-2">
-          {adminLinks.filter((link) => !link.adminOnly || adminRole === 'admin').map((link) => (
-            <a 
-              key={link.name}
-              href={link.path} 
-              className="flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-300 hover:bg-white/10 hover:text-white transition-all group"
-            >
-              <span className="text-gray-400 group-hover:text-brand-red transition-colors">{link.icon}</span>
-              <span className="font-medium">{link.name}</span>
-            </a>
-          ))}
+          {adminLinks.filter((link) => !link.adminOnly || adminRole === 'admin').map((link) => {
+            const path = adminLocation.pathname.replace(/\/+$/, '') || '/';
+            const isActive = path === link.path || (link.path !== '/admin' && path.startsWith(link.path + '/'));
+            return (
+              <Link
+                key={link.name}
+                to={link.path}
+                className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all group ${
+                  isActive ? 'bg-brand-red text-white shadow-lg' : 'text-gray-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className={isActive ? 'text-white' : 'text-gray-400 group-hover:text-brand-red transition-colors'}>{link.icon}</span>
+                <span className="font-medium">{link.name}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="p-4 border-t border-gray-800">

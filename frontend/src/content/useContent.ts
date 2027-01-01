@@ -7,10 +7,14 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/ap
 // --- Cache modul: fetch sekali per sesi ---
 let cache: Record<string, any> | null = null;
 let inflight: Promise<Record<string, any>> | null = null;
+// Pelanggan (komponen ter-mount) agar refetch saat cache diinvalidate
+const subscribers = new Set<() => void>();
 
 export function invalidateContentCache() {
   cache = null;
   inflight = null;
+  // Beritahu komponen yang masih ter-mount untuk refetch
+  subscribers.forEach((fn) => fn());
 }
 
 async function fetchContent(): Promise<Record<string, any>> {
@@ -47,11 +51,15 @@ export function useContent(): Record<string, any> {
 
   useEffect(() => {
     let mounted = true;
-    fetchContent().then((c) => {
-      if (mounted) setContent(c);
-    });
+    const load = () =>
+      fetchContent().then((c) => {
+        if (mounted) setContent(c);
+      });
+    load();
+    subscribers.add(load);
     return () => {
       mounted = false;
+      subscribers.delete(load);
     };
   }, []);
 

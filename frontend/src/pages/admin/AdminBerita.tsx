@@ -26,7 +26,7 @@ interface Category {
   slug: string;
 }
 
-const emptyForm = { title: '', category: '', content: '', imageUrl: '' };
+const emptyForm = { title: '', category: '', content: '', imageUrl: '', isPublished: true };
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}` });
 
@@ -91,8 +91,8 @@ const AdminBerita = () => {
       alert('File harus berupa gambar (JPG, PNG, WebP, GIF).');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Ukuran gambar maksimal 5 MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      alert('Ukuran gambar maksimal 2 MB.');
       return;
     }
     setIsUploadingCover(true);
@@ -180,6 +180,7 @@ const AdminBerita = () => {
       category: article.category,
       content: article.content,
       imageUrl: article.imageUrl || '',
+      isPublished: article.isPublished,
     });
     setTags(article.tags ? article.tags.split(',').map(t => t.trim()).filter(Boolean) : []);
     setTagInput('');
@@ -516,7 +517,7 @@ const AdminBerita = () => {
                             <span className="text-sm text-gray-500 dark:text-gray-400">
                               Klik atau tarik-lepas gambar cover di sini
                             </span>
-                            <span className="text-xs text-gray-400">JPG, PNG, WebP, GIF · maks 5 MB</span>
+                            <span className="text-xs text-gray-400">JPG, PNG, WebP, GIF · maks 2 MB</span>
                           </>
                         )}
                       </button>
@@ -534,6 +535,19 @@ const AdminBerita = () => {
                       Gunakan tombol gambar di toolbar untuk menyisipkan foto. Bisa juga drag &amp; drop atau paste gambar langsung ke editor.
                     </p>
                   </div>
+
+                  {/* Status publikasi: draft vs terbit */}
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={formData.isPublished}
+                      onChange={(e) => setFormData(prev => ({ ...prev, isPublished: e.target.checked }))}
+                      className="w-4 h-4 accent-brand-red cursor-pointer"
+                    />
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Terbitkan berita ini (nonaktifkan untuk simpan sebagai draft)
+                    </span>
+                  </label>
                 </form>
               </div>
 

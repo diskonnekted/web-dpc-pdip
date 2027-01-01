@@ -497,7 +497,8 @@ app.get('/api/articles/:slug', async (req, res) => {
     const article = await prisma.article.findUnique({
       where: { slug: req.params.slug }
     });
-    if (!article) return res.status(404).json({ error: 'Article not found' });
+    // Artikel draft (isPublished=false) tidak boleh tampil ke publik
+    if (!article || !article.isPublished) return res.status(404).json({ error: 'Article not found' });
     // GET tidak lagi menaikkan views (bot/crawler/reload ikut terhitung & GET tak boleh
     // punya efek samping). Gunakan POST /api/articles/:slug/view dari halaman detail.
     res.json(article);
@@ -521,12 +522,12 @@ app.post('/api/articles/:slug/view', publicPostLimiter, async (req, res) => {
 });
 
 app.post('/api/articles', authenticateAdmin, async (req, res) => {
-  const { title, content, category, imageUrl, tags } = req.body;
+  const { title, content, category, imageUrl, tags, isPublished } = req.body;
   const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
   
   try {
     const article = await prisma.article.create({
-      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null, isPublished: isPublished !== false }
     });
     res.json(article);
   } catch (error) {
@@ -536,13 +537,13 @@ app.post('/api/articles', authenticateAdmin, async (req, res) => {
 
 app.put('/api/articles/:id', authenticateAdmin, async (req, res) => {
   const { id } = req.params;
-  const { title, content, category, imageUrl, tags } = req.body;
+  const { title, content, category, imageUrl, tags, isPublished } = req.body;
   const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
 
   try {
     const article = await prisma.article.update({
       where: { id: Number(id) },
-      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null, ...(isPublished !== undefined ? { isPublished: !!isPublished } : {}) }
     });
     res.json(article);
   } catch (error) {
