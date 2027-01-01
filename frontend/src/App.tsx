@@ -5,7 +5,7 @@ import Home from './pages/public/Home';
 import Kabar from './pages/public/Kabar';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User, PenSquare, Images, Phone, Mail } from 'lucide-react';
+import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User, PenSquare, Images, Phone, Mail, Lock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useYouthModeStore } from './store/youthModeStore';
 import { useContent } from './content/useContent';
@@ -114,6 +114,9 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
             )}
             {topbar.instagram && <a href={topbar.instagram} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">Instagram</a>}
             {topbar.youtube && <a href={topbar.youtube} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">YouTube</a>}
+            <Link to="/admin" className="flex items-center font-semibold hover:text-brand-red transition" title="Masuk panel admin">
+              <Lock size={13} className="mr-1 text-brand-red" /> Admin
+            </Link>
           </div>
         </div>
       </div>
