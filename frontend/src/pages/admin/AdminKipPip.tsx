@@ -18,6 +18,9 @@ interface Registration {
   phoneNumber: string;
   address: string;
   status: string;
+  selfPhotoUrl?: string | null;
+  ktpPhotoUrl?: string | null;
+  supportingDocs?: string | null;
   createdAt: string;
 }
 
@@ -124,6 +127,47 @@ const AdminKipPip = () => {
                       <div className="font-bold text-gray-800 dark:text-white">{reg.fullName}</div>
                       <div className="text-xs text-gray-500">NIK: {reg.nik}</div>
                       <div className="text-xs text-gray-500">NISN: {reg.nisn}</div>
+                      {(reg.selfPhotoUrl || reg.ktpPhotoUrl) && (
+                        <div className="flex items-center gap-2 mt-2">
+                          {reg.selfPhotoUrl && (
+                            <a href={reg.selfPhotoUrl} target="_blank" rel="noreferrer" title="Foto Diri">
+                              <img src={reg.selfPhotoUrl} alt="Foto Diri" className="w-10 h-10 rounded-full object-cover border border-gray-200" />
+                            </a>
+                          )}
+                          {reg.ktpPhotoUrl && (
+                            <a href={reg.ktpPhotoUrl} target="_blank" rel="noreferrer" title="Foto KTP">
+                              <img src={reg.ktpPhotoUrl} alt="Foto KTP" className="w-16 h-10 rounded object-cover border border-gray-200" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {(() => {
+                        if (!reg.supportingDocs) return null;
+                        let docs: { url: string; name: string }[] = [];
+                        try {
+                          const parsed = JSON.parse(reg.supportingDocs);
+                          if (Array.isArray(parsed)) docs = parsed;
+                        } catch {
+                          docs = [];
+                        }
+                        if (docs.length === 0) return null;
+                        return (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {docs.map((d, i) => (
+                              <a
+                                key={d.url + i}
+                                href={d.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] text-brand-red hover:underline max-w-[140px] truncate"
+                                title={d.name}
+                              >
+                                📎 {d.name}
+                              </a>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="p-4">
                       <div className="font-semibold text-brand-red">{reg.programType}</div>

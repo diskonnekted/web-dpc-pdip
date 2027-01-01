@@ -103,6 +103,78 @@ app.post('/api/upload', authenticateAdmin, upload.single('image'), (req, res) =>
   res.json({ url });
 });
 
+// Upload publik untuk pendaftar KIP/PIP (tanpa auth — rate limited by size/tipe)
+// separate storage: uploads/kippip, hanya gambar + dokumen (pdf)
+const kippipUploadsDir = path.join(uploadsDir, 'kippip');
+if (!fs.existsSync(kippipUploadsDir)) {
+  fs.mkdirSync(kippipUploadsDir, { recursive: true });
+}
+
+const KIPPIP_IMAGE_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const KIPPIP_DOC_MIME = [
+  'image/jpeg', 'image/jpg', 'image/png', 'image/webp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
+const kippipStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, kippipUploadsDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+  },
+});
+
+const uploadKipPipImage = multer({
+  storage: kippipStorage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (_req, file, cb) => {
+    if (KIPPIP_IMAGE_MIME.includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Foto harus berupa gambar (JPG, PNG, atau WebP)'));
+  },
+});
+
+const uploadKipPipDoc = multer({
+  storage: kippipStorage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (_req, file, cb) => {
+    if (KIPPIP_DOC_MIME.includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Dokumen harus berupa gambar atau PDF/DOC/DOCX'));
+  },
+});
+
+const publicUploadUrl = (req: any, filename: string) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  return `${baseUrl}/uploads/kippip/${filename}`.replace(
+    /^http:\/\/(www\.)?pdip-banjarnegara\.id/i,
+    'https://pdip-banjarnegara.id'
+  );
+};
+
+// Foto diri & foto KTP
+app.post('/api/kippip/upload/self', uploadKipPipImage.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({ url: publicUploadUrl(req, req.file.filename) });
+});
+
+app.post('/api/kippip/upload/ktp', uploadKipPipImage.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({ url: publicUploadUrl(req, req.file.filename) });
+});
+
+// Dokumen pendukung (opsional) — bisa lebih dari satu file sekaligus
+app.post('/api/kippip/upload/doc', uploadKipPipDoc.array('files', 5), (req, res) => {
+  const files = (req.files as Express.Multer.File[]) || [];
+  if (files.length === 0) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({
+    files: files.map((f) => ({
+      url: publicUploadUrl(req, f.filename),
+      name: f.originalname,
+    })),
+  });
+});
+
 // Basic health check route
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'PDIP Banjarnegara API is running' });
@@ -404,6 +476,15 @@ console.log('Starting server...');
 app.post('/api/kippip', async (req, res) => {
   try {
     const data = req.body;
+
+    if (!data.selfPhotoUrl || !data.ktpPhotoUrl) {
+      return res.status(400).json({
+        error: 'Foto diri dan foto KTP wajib diunggah sebelum mengirim formulir.',
+      });
+    }
+
+    const docs = Array.isArray(data.supportingDocs) ? data.supportingDocs : [];
+
     const newReg = await prisma.registrationKipPip.create({
       data: {
         fullName: data.fullName,
@@ -414,6 +495,9 @@ app.post('/api/kippip', async (req, res) => {
         parentName: data.parentName,
         address: data.address,
         phoneNumber: data.phoneNumber,
+        selfPhotoUrl: data.selfPhotoUrl,
+        ktpPhotoUrl: data.ktpPhotoUrl,
+        supportingDocs: docs.length > 0 ? JSON.stringify(docs) : null,
       }
     });
     res.status(201).json(newReg);

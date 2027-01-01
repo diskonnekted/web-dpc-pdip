@@ -85,6 +85,9 @@ model RegistrationKipPip {
   address     String
   phoneNumber String
   status      String   @default("PENDING")
+  selfPhotoUrl String?  // foto diri
+  ktpPhotoUrl  String?  // foto KTP
+  supportingDocs String? // JSON array: [{ url, name }] dokumen pendukung (opsional)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
