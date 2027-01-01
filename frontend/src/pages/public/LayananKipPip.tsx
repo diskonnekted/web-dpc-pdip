@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, GraduationCap, CheckCircle } from 'lucide-react';
+import { useContent, section } from '../../content/useContent';
 
 const LayananKipPip = () => {
+  const content = useContent();
+  const kippipC = section(content, 'cms_kippip');
   const [formData, setFormData] = useState({
     fullName: '',
     nik: '',
@@ -84,17 +87,13 @@ const LayananKipPip = () => {
               <div className="p-3 bg-red-100 rounded-lg text-brand-red">
                 <BookOpen size={32} />
               </div>
-              <h2 className="text-2xl font-black text-brand-dark">Syarat PIP 2026</h2>
+              <h2 className="text-2xl font-black text-brand-dark">{kippipC.pipTitle}</h2>
             </div>
             <p className="text-gray-600 mb-4">
-              Program Indonesia Pintar (PIP) ditujukan untuk siswa SD, SMP, SMA/SMK dari keluarga miskin/rentan miskin.
+              {kippipC.pipDesc}
             </p>
             <ul className="list-disc list-inside space-y-2 text-gray-600">
-              <li>Peserta didik pemegang Kartu Indonesia Pintar (KIP).</li>
-              <li>Berasal dari keluarga peserta PKH atau pemegang KKS.</li>
-              <li>Siswa yatim, piatu, atau yatim piatu.</li>
-              <li>Menyiapkan Fotokopi KK & Akta Kelahiran.</li>
-              <li>Surat Keterangan Tidak Mampu (SKTM) dari Desa/Kelurahan.</li>
+              {(kippipC.syaratPip || []).map((item: string, i: number) => (<li key={i}>{item}</li>))}
             </ul>
           </section>
 
@@ -103,16 +102,13 @@ const LayananKipPip = () => {
               <div className="p-3 bg-red-100 rounded-lg text-brand-red">
                 <GraduationCap size={32} />
               </div>
-              <h2 className="text-2xl font-black text-brand-dark">Syarat KIP Kuliah 2026</h2>
+              <h2 className="text-2xl font-black text-brand-dark">{kippipC.kipTitle}</h2>
             </div>
             <p className="text-gray-600 mb-4">
-              Bantuan pendidikan untuk lulusan SMA/sederajat yang akan melanjutkan ke perguruan tinggi.
+              {kippipC.kipDesc}
             </p>
             <ul className="list-disc list-inside space-y-2 text-gray-600">
-              <li>Lulusan SMA/SMK/MA tahun 2026, 2025, atau 2024.</li>
-              <li>Memiliki potensi akademik baik namun memiliki keterbatasan ekonomi.</li>
-              <li>Memiliki NISN, NPSN, dan NIK yang valid di Dapodik.</li>
-              <li>Lulus seleksi penerimaan mahasiswa baru di PTN/PTS berakreditasi.</li>
+              {(kippipC.syaratKip || []).map((item: string, i: number) => (<li key={i}>{item}</li>))}
             </ul>
           </section>
         </div>

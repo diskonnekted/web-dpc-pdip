@@ -72,7 +72,13 @@ const Gabung = () => {
 
   return (
     <div className="bg-zinc-50 min-h-screen pb-20">
-      <section className="relative h-[30vh] flex items-center justify-center bg-brand-dark text-white">
+      <section className="relative h-[30vh] flex items-center justify-center bg-brand-dark text-white overflow-hidden">
+        <img
+          src="/kegiatan.jpg"
+          alt="Kegiatan DPC PDI Perjuangan Banjarnegara"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-brand-dark opacity-65"></div>
         <div className="absolute inset-0 bg-brand-red opacity-20 mix-blend-multiply"></div>
         <div className="relative z-20 text-center px-4 mt-8">
           <motion.h1 
@@ -80,7 +86,7 @@ const Gabung = () => {
             animate={{ opacity: 1, y: 0 }}
             className="text-4xl md:text-5xl font-black mb-2 uppercase tracking-tight"
           >
-            Gabung <span className="text-brand-red">PDIP</span>
+            Gabung <span className="text-brand-red">PDI Perjuangan</span>
           </motion.h1>
           <motion.p 
             initial={{ opacity: 0 }}

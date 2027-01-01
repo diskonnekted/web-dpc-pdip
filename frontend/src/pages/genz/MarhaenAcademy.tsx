@@ -1,8 +1,9 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, CheckCircle, Lock, X, Check, AlertCircle } from 'lucide-react';
 import { useYouthModeStore } from '../../store/youthModeStore';
+import { useContent, section } from '../../content/useContent';
 
 const QUIZ_QUESTIONS: Record<number, { question: string; options: string[]; answerIndex: number }[]> = {
   1: [
@@ -17,14 +18,45 @@ const QUIZ_QUESTIONS: Record<number, { question: string; options: string[]; answ
   ]
 };
 
+const FALLBACK_COURSES = [
+  { id: 1, title: 'Marhaen 101', duration: '5 min', xp: 200 },
+  { id: 2, title: 'Digital Activist', duration: '10 min', xp: 500 },
+  { id: 3, title: 'Community Organizer', duration: '15 min', xp: 800 },
+  { id: 4, title: 'Policy Maker Muda', duration: '20 min', xp: 1000 },
+];
+
+// progres kursus selesai tersimpan di localStorage — XP hanya bisa diraih sekali
+const readCompleted = (): number[] => {
+  try {
+    const arr = JSON.parse(localStorage.getItem('genz_completed_courses') || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+};
+
+const buildCourses = (source: any[] | undefined, completed: number[]) => {
+  const list = source?.length ? source : FALLBACK_COURSES;
+  return list.map((c: any, i: number) => ({
+    ...c,
+    locked: i > 0 && !completed.includes(list[i - 1].id),
+    progress: completed.includes(c.id) ? 100 : 0,
+  }));
+};
+
 const MarhaenAcademy = () => {
   const { isYouthMode, addXp } = useYouthModeStore();
-  const [courses, setCourses] = useState([
-    { id: 1, title: 'Marhaen 101', duration: '5 min', xp: 200, locked: false, progress: 0 },
-    { id: 2, title: 'Digital Activist', duration: '10 min', xp: 500, locked: true, progress: 0 },
-    { id: 3, title: 'Community Organizer', duration: '15 min', xp: 800, locked: true, progress: 0 },
-    { id: 4, title: 'Policy Maker Muda', duration: '20 min', xp: 1000, locked: true, progress: 0 }
-  ]);
+  const content = useContent();
+  const academyC = section(content, 'cms_genz_academy');
+
+  const [completedIds, setCompletedIds] = useState<number[]>(readCompleted);
+  const [courses, setCourses] = useState(() => buildCourses(academyC?.courses, readCompleted()));
+
+  // sinkronkan judul/durasi/XP saat konten CMS dari server tiba
+  useEffect(() => {
+    setCourses(buildCourses(academyC?.courses, readCompleted()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [academyC]);
 
   const [activeCourseId, setActiveCourseId] = useState<number | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState(0);
@@ -81,8 +113,15 @@ const MarhaenAcademy = () => {
 
       const finishedCourse = courses.find(c => c.id === activeCourseId);
       if (finishedCourse) {
-        addXp(finishedCourse.xp);
-        triggerToast(`🎉 Selamat! Anda menyelesaikan ${finishedCourse.title} dan mendapatkan +${finishedCourse.xp} XP!`);
+        if (!completedIds.includes(activeCourseId!)) {
+          const nextIds = [...completedIds, activeCourseId!];
+          setCompletedIds(nextIds);
+          try { localStorage.setItem('genz_completed_courses', JSON.stringify(nextIds)); } catch { /* abaikan */ }
+          addXp(finishedCourse.xp);
+          triggerToast(`🎉 Selamat! Anda menyelesaikan ${finishedCourse.title} dan mendapatkan +${finishedCourse.xp} XP!`);
+        } else {
+          triggerToast(`✅ Anda mengulang ${finishedCourse.title}. XP hanya diraih sekali per kursus.`);
+        }
       }
       setActiveCourseId(null);
     }

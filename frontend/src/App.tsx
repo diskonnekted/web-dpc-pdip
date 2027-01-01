@@ -5,9 +5,25 @@ import Home from './pages/public/Home';
 import Kabar from './pages/public/Kabar';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User } from 'lucide-react';
+import { Menu, X, LayoutDashboard, FileText, Users, Settings, LogOut, Zap, Home as HomeIcon, PlayCircle, HeartHandshake, BookOpen, User, PenSquare, Images, Phone, Mail } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useYouthModeStore } from './store/youthModeStore';
+import { useContent } from './content/useContent';
+
+// Pelacak kunjungan halaman publik — POST /api/track setiap pindah rute
+const TRACK_API = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api';
+
+const PageTracker = () => {
+  const location = useLocation();
+  useEffect(() => {
+    fetch(`${TRACK_API}/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: location.pathname, referrer: document.referrer || '' }),
+    }).catch(() => {});
+  }, [location.pathname]);
+  return null;
+};
 
 // Modern Public Layout
 const PublicLayout = ({ children }: { children: React.ReactNode }) => {
@@ -16,6 +32,9 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
   const { isYouthMode, setYouthMode } = useYouthModeStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const content = useContent();
+  const topbar = content.cms_topbar || {};
+  const footerC = content.cms_footer || {};
 
   useEffect(() => {
     const handleScroll = () => {
@@ -52,8 +71,10 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
     : [
         { name: 'Beranda', path: '/' },
         { name: 'Profil', path: '/profil' },
+  { name: 'Sikap Politik', path: '/sikap-politik' },
         { name: 'Berita', path: '/kabar' },
         { name: 'Multimedia', path: '/multimedia' },
+        { name: 'Galeri', path: '/galeri' },
         { name: 'Layanan KIP/PIP', path: '/layanan-kip-pip' },
         { name: 'Kontak', path: '/kontak' },
       ];
@@ -68,17 +89,31 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className={`min-h-screen flex flex-col font-sans transition-colors duration-500 ${isYouthMode ? 'bg-zinc-950 text-white' : 'bg-gray-50 text-brand-dark'} ${isYouthMode ? 'pb-20 lg:pb-0' : ''}`}>
+      <PageTracker />
       {/* Top Bar - Classic/Desktop only */}
       <div className={`bg-brand-dark text-white text-xs py-2 transition-all duration-300 ${scrolled ? 'hidden' : 'block'} ${isYouthMode ? 'lg:block hidden' : 'block'}`}>
         <div className="container mx-auto px-4 md:px-8 flex justify-between items-center">
           <div className="flex space-x-4">
-            <span className="flex items-center"><FileText size={14} className="mr-1 text-brand-red"/> Solid Bergerak</span>
-            <span className="hidden md:flex items-center"><Users size={14} className="mr-1 text-brand-red"/> Gotong Royong</span>
+            {topbar.text1 && <span className="flex items-center"><FileText size={14} className="mr-1 text-brand-red"/> {topbar.text1}</span>}
+            {footerC.phone && (
+              <a href={`tel:${String(footerC.phone).replace(/[^0-9+]/g, '')}`} className="flex items-center hover:text-brand-red transition">
+                <Phone size={14} className="mr-1 text-brand-red" /> {footerC.phone}
+              </a>
+            )}
+            {footerC.email && (
+              <a href={`mailto:${footerC.email}`} className="hidden md:flex items-center hover:text-brand-red transition">
+                <Mail size={14} className="mr-1 text-brand-red" /> {footerC.email}
+              </a>
+            )}
           </div>
           <div className="flex space-x-4">
-            <a href="https://facebook.com" className="hover:text-brand-red transition">Facebook</a>
-            <a href="https://twitter.com" className="hover:text-brand-red transition">Twitter</a>
-            <a href="https://instagram.com" className="hover:text-brand-red transition">Instagram</a>
+            {topbar.facebook && <a href={topbar.facebook} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">Facebook</a>}
+            {topbar.twitter && !/tiktok\.com/i.test(topbar.twitter) && <a href={topbar.twitter} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">Twitter</a>}
+            {(topbar.tiktok || (/tiktok\.com/i.test(topbar.twitter || '') && topbar.twitter)) && (
+              <a href={topbar.tiktok || topbar.twitter} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">TikTok</a>
+            )}
+            {topbar.instagram && <a href={topbar.instagram} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">Instagram</a>}
+            {topbar.youtube && <a href={topbar.youtube} target="_blank" rel="noreferrer" className="hover:text-brand-red transition">YouTube</a>}
           </div>
         </div>
       </div>
@@ -251,8 +286,40 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
               </div>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed mb-6 max-w-md">
-              Partai Demokrasi Indonesia Perjuangan adalah partai politik di Indonesia. Menjaga tegaknya NKRI dan Pancasila, mewujudkan keadilan sosial bagi seluruh rakyat Indonesia.
+              {footerC.description || 'Portal informasi resmi DPC PDI Perjuangan Kabupaten Banjarnegara.'}
             </p>
+            {/* Maskot Barata — emblem bulat identitas partai di footer */}
+            <div className="flex items-center space-x-4 mb-6">
+              <div className="relative shrink-0">
+                <img
+                  src="/Barata_logo_PDIP.jpg"
+                  alt="Barata — Maskot PDI Perjuangan"
+                  className="w-16 h-16 md:w-20 md:h-20 aspect-square object-cover rounded-full ring-2 ring-brand-gold/60 shadow-lg shadow-black/40"
+                />
+                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-brand-gold text-brand-dark text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full shadow whitespace-nowrap">
+                  Maskot Barata
+                </span>
+              </div>
+              <div className="flex flex-col">
+                <span className="font-bold text-brand-gold uppercase tracking-wider text-sm">Banteng Muda Berjuang</span>
+                <span className="text-gray-500 text-xs mt-1">Maskot resmi PDI Perjuangan</span>
+              </div>
+            </div>
+            <div className="flex space-x-3 mb-6">
+              {footerC.instagram && <a href={footerC.instagram} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition"><Users size={16} /></a>}
+              {footerC.youtube && (
+                <a href={footerC.youtube} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12z"/></svg>
+                </a>
+              )}
+              {footerC.facebook && <a href={footerC.facebook} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition"><FileText size={16} /></a>}
+              {(footerC.tiktok || (/tiktok\.com/i.test(footerC.twitter || '') && footerC.twitter)) && (
+              <a href={footerC.tiktok || footerC.twitter} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition" title="TikTok">
+                <svg width={16} height={16} viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M448,209.91a210.06,210.06,0,0,1-122.77-39.25V349.38A162.55,162.55,0,1,1,185,188.31V278.2a74.62,74.62,0,1,0,52.23,71.18V0l88,0a121.18,121.18,0,0,0,1.86,22.17h122.28Z"/></svg>
+              </a>
+            )}
+            {footerC.twitter && !/tiktok\.com/i.test(footerC.twitter) && <a href={footerC.twitter} target="_blank" rel="noreferrer" className="bg-white/10 hover:bg-brand-red p-2 rounded-full transition" title="X (Twitter)"><Zap size={16} /></a>}
+            </div>
           </div>
           
           <div>
@@ -262,7 +329,6 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
               <li><Link to="/profil" className="hover:text-brand-red transition-colors flex items-center space-x-2"><span className="text-brand-red">▸</span><span>Profil Partai</span></Link></li>
               <li><Link to="/profil-lambang" className="hover:text-brand-red transition-colors flex items-center space-x-2"><span className="text-brand-red">▸</span><span>Lambang & Bendera</span></Link></li>
               <li><Link to="/kabar" className="hover:text-brand-red transition-colors flex items-center space-x-2"><span className="text-brand-red">▸</span><span>Berita Terbaru</span></Link></li>
-              <li><Link to="/profil-ad-art" className="hover:text-brand-red transition-colors flex items-center space-x-2"><span className="text-brand-red">▸</span><span>AD/ART</span></Link></li>
             </ul>
           </div>
 
@@ -271,12 +337,18 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
             <ul className="space-y-4 text-gray-400 text-sm">
               <li className="flex items-start space-x-3">
                 <div className="mt-1 bg-white/10 p-2 rounded-full text-brand-red"><Settings size={14} /></div>
-                <span>Kantor DPC PDIP Banjarnegara<br/>Jl. Pemuda No. 123</span>
+                <span>Kantor DPC PDIP Banjarnegara<br/>{footerC.address || 'Jl. Letnan Karjono No 21, Parakancanggah Banjarnegara'}</span>
               </li>
               <li className="flex items-center space-x-3">
                 <div className="bg-white/10 p-2 rounded-full text-brand-red"><FileText size={14} /></div>
-                <span>sekretariat@pdip-banjarnegara.id</span>
+                <span>{footerC.email || 'sekretariat@pdip-banjarnegara.id'}</span>
               </li>
+              {footerC.phone && (
+                <li className="flex items-center space-x-3">
+                  <div className="bg-white/10 p-2 rounded-full text-brand-red"><Settings size={14} /></div>
+                  <span>Telp. {footerC.phone}</span>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -296,10 +368,10 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
           </div>
         </div>
         <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-xs px-4 md:px-8">
-          <p>&copy; {new Date().getFullYear()} DPC PDI Perjuangan Banjarnegara. Hak Cipta Dilindungi.</p>
+          <p>&copy; {new Date().getFullYear()} {footerC.copyright || 'DPC PDI Perjuangan Banjarnegara. Hak Cipta Dilindungi.'}</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
-            <a href="#" className="hover:text-white transition">Kebijakan Privasi</a>
-            <a href="#" className="hover:text-white transition">Syarat & Ketentuan</a>
+            <Link to="/kebijakan-privasi" className="hover:text-white transition">Kebijakan Privasi</Link>
+            <Link to="/syarat-ketentuan" className="hover:text-white transition">Syarat & Ketentuan</Link>
           </div>
         </div>
       </footer>
@@ -311,6 +383,13 @@ const PublicLayout = ({ children }: { children: React.ReactNode }) => {
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const token = localStorage.getItem('admin_token');
   const adminUsername = localStorage.getItem('admin_username') || 'Admin';
+  const adminRole = localStorage.getItem('admin_role') || '';
+  const adminName = localStorage.getItem('admin_name') || adminUsername;
+
+  // Hanya admin & pengurus boleh membuka dasbor
+  if (token && !['admin', 'pengurus'].includes(adminRole)) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -319,18 +398,26 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_username');
+    localStorage.removeItem('admin_role');
+    localStorage.removeItem('admin_name');
+    localStorage.removeItem('admin_avatar');
     window.location.href = '/login';
   };
-  const adminLinks = [
+  const adminLinks: { name: string; path: string; icon: React.ReactElement; adminOnly?: boolean }[] = [
     { name: 'Dashboard', path: '/admin', icon: <LayoutDashboard size={20} /> },
+    { name: 'Konten Landing Page', path: '/admin/konten-landing', icon: <PenSquare size={20} /> },
+    { name: 'Konten Profil', path: '/admin/profil', icon: <Images size={20} /> },
     { name: 'Kelola Gen Z', path: '/admin/genz', icon: <Zap size={20} /> },
     { name: 'Pendaftar KIP/PIP', path: '/admin/kip-pip', icon: <Users size={20} /> },
     { name: 'Galeri Multimedia', path: '/admin/multimedia', icon: <Users size={20} /> },
+    { name: 'Galeri Foto', path: '/admin/galeri', icon: <Images size={20} /> },
     { name: 'Pendaftaran Anggota', path: '/admin/gabung', icon: <Users size={20} /> },
     { name: 'Layanan Aspirasi', path: '/admin/aspirasi', icon: <Users size={20} /> },
     { name: 'Kelola Berita', path: '/admin/berita', icon: <FileText size={20} /> },
     { name: 'Struktur Organisasi', path: '/admin/struktur', icon: <Users size={20} /> },
+    { name: 'Fraksi PDI Perjuangan', path: '/admin/fraksi', icon: <Users size={20} /> },
     { name: 'Pengaturan', path: '/admin/pengaturan', icon: <Settings size={20} /> },
+    { name: 'Manajemen User', path: '/admin/user', icon: <User size={20} />, adminOnly: true },
   ];
 
   return (
@@ -348,7 +435,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         </div>
         
         <nav className="flex-grow p-4 space-y-2">
-          {adminLinks.map((link) => (
+          {adminLinks.filter((link) => !link.adminOnly || adminRole === 'admin').map((link) => (
             <a 
               key={link.name}
               href={link.path} 
@@ -375,11 +462,21 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
         {/* Admin Topbar */}
         <header className="bg-white dark:bg-zinc-800 h-16 flex items-center justify-between px-8 shadow-sm z-10 border-b dark:border-zinc-700">
-          <h1 className="font-semibold text-gray-800 dark:text-gray-200">Selamat datang, {adminUsername}</h1>
+          <h1 className="font-semibold text-gray-800 dark:text-gray-200">
+            Selamat datang, <span className="font-bold">{adminName}</span>
+            {adminRole && (
+              <span className="ml-2 text-xs bg-brand-red/10 text-brand-red px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
+                {adminRole}
+              </span>
+            )}
+          </h1>
           <div className="flex items-center space-x-4">
-            <div className="w-8 h-8 bg-brand-red text-white rounded-full flex items-center justify-center font-bold uppercase">
-              {adminUsername.charAt(0)}
-            </div>
+            <img
+              src={localStorage.getItem('admin_avatar') || '/logopdip.png'}
+              alt={`Avatar ${adminUsername}`}
+              className="w-9 h-9 rounded-full object-cover border-2 border-brand-red/30 bg-white"
+              onError={(e) => { (e.target as HTMLImageElement).src = '/logopdip.png'; }}
+            />
           </div>
         </header>
 
@@ -399,7 +496,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 };
 
 import Profil from './pages/public/Profil';
+import SikapPolitik from './pages/public/SikapPolitik';
 import Multimedia from './pages/public/Multimedia';
+import Galeri from './pages/public/Galeri';
+import KebijakanPrivasi from './pages/public/KebijakanPrivasi';
+import SyaratKetentuan from './pages/public/SyaratKetentuan';
 import LayananKipPip from './pages/public/LayananKipPip';
 import Gabung from './pages/public/Gabung';
 import Aspirasi from './pages/public/Aspirasi';
@@ -413,8 +514,13 @@ import AdminKipPip from './pages/admin/AdminKipPip';
 import AdminGabung from './pages/admin/AdminGabung';
 import AdminAspirasi from './pages/admin/AdminAspirasi';
 import AdminStruktur from './pages/admin/AdminStruktur';
+import AdminFraksi from './pages/admin/AdminFraksi';
 import AdminPengaturan from './pages/admin/AdminPengaturan';
+import AdminKontenLanding from './pages/admin/AdminKontenLanding';
+import AdminProfil from './pages/admin/AdminProfil';
+import AdminUser from './pages/admin/AdminUser';
 import AdminMultimedia from './pages/admin/AdminMultimedia';
+import AdminGaleri from './pages/admin/AdminGaleri';
 import Login from './pages/admin/Login';
 import AdminGenz from './pages/admin/AdminGenz';
 
@@ -425,19 +531,35 @@ import GenZCare from './pages/genz/GenZCare';
 import MarhaenAcademy from './pages/genz/MarhaenAcademy';
 import GenzProfile from './pages/genz/GenzProfile';
 
+// Scroll ke atas setiap kali berpindah halaman (React Router tidak melakukannya otomatis)
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // biarkan anchor hash (mis. #agenda) menggulir ke targetnya sendiri
+    if (window.location.hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
+
 function App() {
   return (
     <Router>
+      <ScrollToTop />
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
         <Route path="/kabar" element={<PublicLayout><Kabar /></PublicLayout>} />
         <Route path="/kabar/:slug" element={<PublicLayout><KabarDetail /></PublicLayout>} />
         <Route path="/profil" element={<PublicLayout><Profil /></PublicLayout>} />
+        <Route path="/sikap-politik" element={<PublicLayout><SikapPolitik /></PublicLayout>} />
         <Route path="/profil-ad-art" element={<PublicLayout><Profil /></PublicLayout>} />
         <Route path="/profil-lambang" element={<PublicLayout><Lambang /></PublicLayout>} />
         <Route path="/lambang" element={<PublicLayout><Lambang /></PublicLayout>} />
         <Route path="/multimedia" element={<PublicLayout><Multimedia /></PublicLayout>} />
+        <Route path="/galeri" element={<PublicLayout><Galeri /></PublicLayout>} />
+        <Route path="/kebijakan-privasi" element={<PublicLayout><KebijakanPrivasi /></PublicLayout>} />
+        <Route path="/syarat-ketentuan" element={<PublicLayout><SyaratKetentuan /></PublicLayout>} />
         <Route path="/layanan-kip-pip" element={<PublicLayout><LayananKipPip /></PublicLayout>} />
         <Route path="/gabung" element={<PublicLayout><Gabung /></PublicLayout>} />
         <Route path="/aspirasi" element={<PublicLayout><Aspirasi /></PublicLayout>} />
@@ -455,13 +577,18 @@ function App() {
 
         {/* Admin Routes */}
         <Route path="/admin" element={<AdminLayout><Dashboard /></AdminLayout>} />
+        <Route path="/admin/konten-landing" element={<AdminLayout><AdminKontenLanding /></AdminLayout>} />
+        <Route path="/admin/profil" element={<AdminLayout><AdminProfil /></AdminLayout>} />
+        <Route path="/admin/user" element={<AdminLayout><AdminUser /></AdminLayout>} />
         <Route path="/admin/genz" element={<AdminLayout><AdminGenz /></AdminLayout>} />
         <Route path="/admin/berita" element={<AdminLayout><AdminBerita /></AdminLayout>} />
         <Route path="/admin/multimedia" element={<AdminLayout><AdminMultimedia /></AdminLayout>} />
+        <Route path="/admin/galeri" element={<AdminLayout><AdminGaleri /></AdminLayout>} />
         <Route path="/admin/kip-pip" element={<AdminLayout><AdminKipPip /></AdminLayout>} />
         <Route path="/admin/gabung" element={<AdminLayout><AdminGabung /></AdminLayout>} />
         <Route path="/admin/aspirasi" element={<AdminLayout><AdminAspirasi /></AdminLayout>} />
         <Route path="/admin/struktur" element={<AdminLayout><AdminStruktur /></AdminLayout>} />
+        <Route path="/admin/fraksi" element={<AdminLayout><AdminFraksi /></AdminLayout>} />
         <Route path="/admin/pengaturan" element={<AdminLayout><AdminPengaturan /></AdminLayout>} />
       </Routes>
     </Router>

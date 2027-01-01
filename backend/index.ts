@@ -3,9 +3,13 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import multer from 'multer';
+import crypto from 'crypto';
+import { execFile } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,8 +19,89 @@ dotenv.config();
 const app = express();
 const prisma = new PrismaClient();
 
+// Multer setup for image uploads
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Hanya file gambar (JPG, PNG, WebP, GIF) yang diizinkan'));
+    }
+  },
+});
+
 app.use(cors());
 app.use(express.json());
+
+// Middleware: proteksi endpoint admin (verifikasi JWT Bearer token)
+const authenticateAdmin = (req: any, res: any, next: any) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Akses ditolak. Token autentikasi tidak tersedia.' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'pdip_secret_key_123');
+    // Hanya admin & pengurus boleh mengelola konten dasbor
+    if (!decoded.role || !['admin', 'pengurus'].includes(decoded.role)) {
+      return res.status(403).json({ error: 'Role akun tidak memiliki akses ke dasbor.' });
+    }
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Token tidak valid atau sudah kedaluwarsa.' });
+  }
+};
+
+// Middleware: batasi endpoint hanya untuk role tertentu
+const requireRole = (...roles: string[]) => (req: any, res: any, next: any) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Akses ditolak. Token autentikasi tidak tersedia.' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'pdip_secret_key_123');
+    if (!roles.includes(decoded.role)) {
+      return res.status(403).json({ error: 'Hanya admin yang boleh mengakses fitur ini.' });
+    }
+    req.user = decoded;
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Token tidak valid atau sudah kedaluwarsa.' });
+  }
+};
+
+// Serve uploaded images statically
+app.use('/uploads', express.static(uploadsDir));
+
+// Upload endpoint (cover & inline images)
+app.post('/api/upload', authenticateAdmin, upload.single('image'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  // di balik reverse proxy http bisa masuk sebagai http:// — paksa https untuk domain produksi
+  const url = `${baseUrl}/uploads/${req.file.filename}`.replace(/^http:\/\/(www\.)?pdip-banjarnegara\.id/i, 'https://pdip-banjarnegara.id');
+  res.json({ url });
+});
 
 // Basic health check route
 app.get('/api/health', (req, res) => {
@@ -39,21 +124,210 @@ app.post('/api/auth/login', async (req, res) => {
 
     // Generate JWT token (expires in 1d)
     const token = jwt.sign(
-      { id: user.id, username: user.username },
+      { id: user.id, username: user.username, role: user.role },
       process.env.JWT_SECRET || 'pdip_secret_key_123',
-      { expiresIn: '1d' }
+      { expiresIn: '7d' }
     );
 
-    res.json({ token, username: user.username });
+    res.json({ token, username: user.username, role: user.role, name: user.name, avatar: user.avatar });
   } catch (error) {
     res.status(500).json({ error: 'Terjadi kesalahan pada server' });
   }
 });
 
+// ============ Manajemen User (khusus admin) ============
+const VALID_ROLES = ['admin', 'pengurus', 'kader', 'genz'];
+
+// Daftar semua user (tanpa hash password)
+app.get('/api/users', requireRole('admin'), async (req: any, res) => {
+  const users = await prisma.user.findMany({
+    select: { id: true, username: true, name: true, role: true, avatar: true, createdAt: true, updatedAt: true },
+    orderBy: { id: 'asc' },
+  });
+  res.json(users);
+});
+
+// Tambah user baru
+app.post('/api/users', requireRole('admin'), async (req, res) => {
+  const { username, password, name, role, avatar } = req.body;
+  if (!username || !password || !role) {
+    return res.status(400).json({ error: 'Username, password, dan role wajib diisi' });
+  }
+  if (!VALID_ROLES.includes(role)) {
+    return res.status(400).json({ error: `Role tidak valid. Pilihan: ${VALID_ROLES.join(', ')}` });
+  }
+  try {
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+      data: { username: username.trim().toLowerCase(), password: hashed, name: name || '', role, avatar: avatar || null },
+      select: { id: true, username: true, name: true, role: true, avatar: true, createdAt: true },
+    });
+    res.status(201).json(user);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Username sudah dipakai' });
+    }
+    res.status(500).json({ error: 'Gagal membuat user' });
+  }
+});
+
+// Ubah data user (nama, role, username; password opsional)
+app.put('/api/users/:id', requireRole('admin'), async (req: any, res) => {
+  const id = parseInt(req.params.id);
+  const { username, password, name, role, avatar } = req.body;
+  const data: any = {};
+  if (username !== undefined) data.username = username.trim().toLowerCase();
+  if (name !== undefined) data.name = name;
+  if (avatar !== undefined) data.avatar = avatar;
+  if (role !== undefined) {
+    if (!VALID_ROLES.includes(role)) {
+      return res.status(400).json({ error: `Role tidak valid. Pilihan: ${VALID_ROLES.join(', ')}` });
+    }
+    // Lindungi admin terakhir dari penurunan role
+    if (role !== 'admin') {
+      const target = await prisma.user.findUnique({ where: { id } });
+      if (target && target.role === 'admin') {
+        const adminCount = await prisma.user.count({ where: { role: 'admin' } });
+        if (adminCount <= 1) {
+          return res.status(400).json({ error: 'Tidak bisa menurunkan role admin terakhir. Buat admin lain terlebih dahulu.' });
+        }
+      }
+    }
+    data.role = role;
+  }
+  if (password) {
+    data.password = await bcrypt.hash(password, 10);
+  }
+  try {
+    const user = await prisma.user.update({
+      where: { id },
+      data,
+      select: { id: true, username: true, name: true, role: true, avatar: true, updatedAt: true },
+    });
+    res.json(user);
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Username sudah dipakai' });
+    }
+    if (error.code === 'P2025') {
+      return res.status(404).json({ error: 'User tidak ditemukan' });
+    }
+    res.status(500).json({ error: 'Gagal memperbarui user' });
+  }
+});
+
+// Hapus user (tidak boleh menghapus diri sendiri atau admin terakhir)
+app.delete('/api/users/:id', requireRole('admin'), async (req: any, res) => {
+  const id = parseInt(req.params.id);
+  if (req.user.id === id) {
+    return res.status(400).json({ error: 'Tidak bisa menghapus akun Anda sendiri' });
+  }
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) {
+    return res.status(404).json({ error: 'User tidak ditemukan' });
+  }
+  if (target.role === 'admin') {
+    const adminCount = await prisma.user.count({ where: { role: 'admin' } });
+    if (adminCount <= 1) {
+      return res.status(400).json({ error: 'Tidak bisa menghapus admin terakhir' });
+    }
+  }
+  await prisma.user.delete({ where: { id } });
+  res.json({ message: 'User berhasil dihapus' });
+});
+
+// Category Routes (kategori berita)
+app.get('/api/categories', async (req, res) => {
+  try {
+    const categories = await prisma.category.findMany({ orderBy: { name: 'asc' } });
+    res.json(categories);
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal mengambil kategori' });
+  }
+});
+
+app.post('/api/categories', authenticateAdmin, async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Nama kategori wajib diisi' });
+    }
+    const nameTrim = name.trim();
+    const slug = nameTrim.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const existing = await prisma.category.findFirst({
+      where: { OR: [{ name: nameTrim }, { slug }] },
+    });
+    if (existing) {
+      return res.status(400).json({ error: 'Kategori sudah ada' });
+    }
+    const category = await prisma.category.create({ data: { name: nameTrim, slug } });
+    res.status(201).json(category);
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal menambah kategori' });
+  }
+});
+
+app.put('/api/categories/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Nama kategori wajib diisi' });
+    }
+    const nameTrim = name.trim();
+    const slug = nameTrim.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const duplicate = await prisma.category.findFirst({
+      where: { id: { not: id }, OR: [{ name: nameTrim }, { slug }] },
+    });
+    if (duplicate) {
+      return res.status(400).json({ error: 'Kategori sudah ada' });
+    }
+    const category = await prisma.category.update({ where: { id }, data: { name: nameTrim, slug } });
+    res.json(category);
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal memperbarui kategori' });
+  }
+});
+
+app.delete('/api/categories/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const cat = await prisma.category.findUnique({ where: { id } });
+    if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan' });
+    const usedCount = await prisma.article.count({ where: { category: cat.name } });
+    if (usedCount > 0) {
+      return res.status(400).json({ error: `Kategori masih dipakai ${usedCount} berita. Pindahkan berita ke kategori lain dulu.` });
+    }
+    await prisma.category.delete({ where: { id } });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal menghapus kategori' });
+  }
+});
+
 // Articles Routes (Public & Admin)
+// ?search=keyword → cari di judul, konten, kategori, dan tagar (case-insensitive via SQLite LIKE)
+// ?category=Nama → filter berdasarkan kategori (abaikan kalau "Semua")
 app.get('/api/articles', async (req, res) => {
+  const { search, category } = req.query;
+  const keyword = typeof search === 'string' ? search.trim() : '';
+  const categoryFilter = typeof category === 'string' && category.trim() && category !== 'Semua' ? category.trim() : null;
+
   const articles = await prisma.article.findMany({
-    where: { isPublished: true },
+    where: {
+      isPublished: true,
+      ...(categoryFilter ? { category: categoryFilter } : {}),
+      ...(keyword
+        ? {
+            OR: [
+              { title: { contains: keyword } },
+              { content: { contains: keyword } },
+              { category: { contains: keyword } },
+              { tags: { contains: keyword } },
+            ],
+          }
+        : {}),
+    },
     orderBy: { createdAt: 'desc' }
   });
   res.json(articles);
@@ -65,19 +339,24 @@ app.get('/api/articles/:slug', async (req, res) => {
       where: { slug: req.params.slug }
     });
     if (!article) return res.status(404).json({ error: 'Article not found' });
-    res.json(article);
+    // Counter pembaca: tiap kali detail artikel dibuka
+    const updated = await prisma.article.update({
+      where: { slug: req.params.slug },
+      data: { views: { increment: 1 } },
+    });
+    res.json(updated);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch article' });
   }
 });
 
-app.post('/api/articles', async (req, res) => {
-  const { title, content, category, imageUrl } = req.body;
+app.post('/api/articles', authenticateAdmin, async (req, res) => {
+  const { title, content, category, imageUrl, tags } = req.body;
   const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
   
   try {
     const article = await prisma.article.create({
-      data: { title, slug, content, category, imageUrl }
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
     });
     res.json(article);
   } catch (error) {
@@ -85,7 +364,23 @@ app.post('/api/articles', async (req, res) => {
   }
 });
 
-app.delete('/api/articles/:id', async (req, res) => {
+app.put('/api/articles/:id', authenticateAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { title, content, category, imageUrl, tags } = req.body;
+  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+
+  try {
+    const article = await prisma.article.update({
+      where: { id: Number(id) },
+      data: { title, slug, content, category, imageUrl, tags: tags ?? null }
+    });
+    res.json(article);
+  } catch (error) {
+    res.status(400).json({ error: 'Failed to update article' });
+  }
+});
+
+app.delete('/api/articles/:id', authenticateAdmin, async (req, res) => {
   const { id } = req.params;
   try {
     await prisma.article.delete({ where: { id: Number(id) } });
@@ -101,12 +396,6 @@ app.get('/api/structures', async (req, res) => {
     orderBy: { order: 'asc' }
   });
   res.json(structures);
-});
-
-// Settings Routes
-app.get('/api/settings', async (req, res) => {
-  const settings = await prisma.setting.findMany();
-  res.json(settings);
 });
 
 const PORT = process.env.PORT || 5000;
@@ -135,7 +424,7 @@ app.post('/api/kippip', async (req, res) => {
 });
 
 // KIP PIP Admin Routes
-app.get('/api/kippip', async (req, res) => {
+app.get('/api/kippip', authenticateAdmin, async (req, res) => {
   try {
     const regs = await prisma.registrationKipPip.findMany({ orderBy: { createdAt: 'desc' } });
     res.json(regs);
@@ -144,7 +433,7 @@ app.get('/api/kippip', async (req, res) => {
   }
 });
 
-app.put('/api/kippip/:id', async (req, res) => {
+app.put('/api/kippip/:id', authenticateAdmin, async (req, res) => {
   try {
     const { status } = req.body;
     const updated = await prisma.registrationKipPip.update({
@@ -179,7 +468,7 @@ app.post('/api/members', async (req, res) => {
   }
 });
 
-app.get('/api/members', async (req, res) => {
+app.get('/api/members', authenticateAdmin, async (req, res) => {
   try {
     const members = await prisma.memberRegistration.findMany({ orderBy: { createdAt: 'desc' } });
     res.json(members);
@@ -188,7 +477,7 @@ app.get('/api/members', async (req, res) => {
   }
 });
 
-app.put('/api/members/:id', async (req, res) => {
+app.put('/api/members/:id', authenticateAdmin, async (req, res) => {
   try {
     const { status } = req.body;
     const updated = await prisma.memberRegistration.update({
@@ -235,7 +524,7 @@ app.post('/api/aspirations', async (req, res) => {
   }
 });
 
-app.get('/api/aspirations', async (req, res) => {
+app.get('/api/aspirations', authenticateAdmin, async (req, res) => {
   try {
     const asps = await prisma.aspiration.findMany({ orderBy: { createdAt: 'desc' } });
     res.json(asps);
@@ -244,7 +533,7 @@ app.get('/api/aspirations', async (req, res) => {
   }
 });
 
-app.put('/api/aspirations/:id', async (req, res) => {
+app.put('/api/aspirations/:id', authenticateAdmin, async (req, res) => {
   try {
     const { status } = req.body;
     const updated = await prisma.aspiration.update({
@@ -257,21 +546,11 @@ app.put('/api/aspirations/:id', async (req, res) => {
   }
 });
 
-// Structure Routes
-app.get('/api/structures', async (req, res) => {
+app.post('/api/structures', authenticateAdmin, async (req, res) => {
   try {
-    const items = await prisma.structure.findMany({ orderBy: { order: 'asc' } });
-    res.json(items);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch structures' });
-  }
-});
-
-app.post('/api/structures', async (req, res) => {
-  try {
-    const { name, position, imageUrl, order } = req.body;
+    const { name, position, imageUrl, order, quote, termLabel, isCore } = req.body;
     const newItem = await prisma.structure.create({
-      data: { name, position, imageUrl, order: order || 0 }
+      data: { name, position, imageUrl, order: order || 0, quote, termLabel, isCore: !!isCore }
     });
     res.status(201).json(newItem);
   } catch (error) {
@@ -279,12 +558,12 @@ app.post('/api/structures', async (req, res) => {
   }
 });
 
-app.put('/api/structures/:id', async (req, res) => {
+app.put('/api/structures/:id', authenticateAdmin, async (req, res) => {
   try {
-    const { name, position, imageUrl, order } = req.body;
+    const { name, position, imageUrl, order, quote, termLabel, isCore } = req.body;
     const updated = await prisma.structure.update({
       where: { id: Number(req.params.id) },
-      data: { name, position, imageUrl, order }
+      data: { name, position, imageUrl, order, quote, termLabel, isCore: !!isCore }
     });
     res.json(updated);
   } catch (error) {
@@ -292,12 +571,76 @@ app.put('/api/structures/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/structures/:id', async (req, res) => {
+app.delete('/api/structures/:id', authenticateAdmin, async (req, res) => {
   try {
     await prisma.structure.delete({ where: { id: Number(req.params.id) } });
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete structure' });
+  }
+});
+
+// Fraksi Member Routes (Fraksi PDI Perjuangan DPRD)
+app.get('/api/fraksi', async (req, res) => {
+  try {
+    const members = await prisma.fraksiMember.findMany({
+      orderBy: { order: 'asc' }
+    });
+    res.json(members);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch fraksi members' });
+  }
+});
+
+app.post('/api/fraksi', authenticateAdmin, async (req, res) => {
+  try {
+    const { name, position, imageUrl, order, quote, termLabel, isFeatured } = req.body;
+    const newItem = await prisma.fraksiMember.create({
+      data: {
+        name,
+        position,
+        imageUrl,
+        order: order || 0,
+        quote,
+        termLabel,
+        isFeatured: !!isFeatured
+      }
+    });
+    res.status(201).json(newItem);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to create fraksi member' });
+  }
+});
+
+app.put('/api/fraksi/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const { name, position, imageUrl, order, quote, termLabel, isFeatured } = req.body;
+    const updated = await prisma.fraksiMember.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        name,
+        position,
+        imageUrl,
+        order,
+        quote,
+        termLabel,
+        isFeatured: !!isFeatured
+      }
+    });
+    res.json(updated);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to update fraksi member' });
+  }
+});
+
+app.delete('/api/fraksi/:id', authenticateAdmin, async (req, res) => {
+  try {
+    await prisma.fraksiMember.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete fraksi member' });
   }
 });
 
@@ -315,7 +658,7 @@ app.get('/api/settings', async (req, res) => {
   }
 });
 
-app.put('/api/settings', async (req, res) => {
+app.put('/api/settings', authenticateAdmin, async (req, res) => {
   try {
     const settings = req.body; // e.g. { visi: '...', misi: '...' }
     for (const [key, value] of Object.entries(settings)) {
@@ -331,26 +674,125 @@ app.put('/api/settings', async (req, res) => {
   }
 });
 
-// Dashboard Stats
-app.get('/api/dashboard/stats', async (req, res) => {
+// Tracking kunjungan halaman publik
+app.post('/api/track', async (req, res) => {
   try {
-    const articles = await prisma.article.count();
-    const kipPip = await prisma.registrationKipPip.count();
-    const members = await prisma.memberRegistration.count();
-    const aspirations = await prisma.aspiration.count();
+    const path = String(req.body?.path || '').slice(0, 200);
+    const referrer = String(req.body?.referrer || '').slice(0, 300);
+    if (!path || !path.startsWith('/')) return res.status(400).json({ error: 'Invalid path' });
+    await prisma.pageView.create({ data: { path, referrer: referrer || null } });
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Track failed' });
+  }
+});
 
-    const pendingKip = await prisma.registrationKipPip.count({ where: { status: 'PENDING' } });
-    const unreadAspirations = await prisma.aspiration.count({ where: { status: 'UNREAD' } });
+// Dashboard Stats (data lengkap untuk dasbor informatif)
+app.get('/api/dashboard/stats', authenticateAdmin, async (req, res) => {
+  try {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const weekAgo = new Date(Date.now() - 7 * 86400000);
+    const monthAgo = new Date(Date.now() - 30 * 86400000);
+    const days14 = new Date(Date.now() - 13 * 86400000);
+    days14.setHours(0, 0, 0, 0);
+
+    const [
+      articles, publishedArticles, kipPip, members, aspirations,
+      pendingKip, pendingMembers, unreadAspirations,
+      userRows, structures, coreStructures, categories,
+      latestArticles, latestMembers, latestAspirations, articleGroups, totalViewsAgg,
+      pageViewTotal, pageViewToday, pageViewWeek, pageViewMonth,
+      recentViewRows, pageGroups, referrerGroups, topArticlesRows
+    ] = await Promise.all([
+      prisma.article.count(),
+      prisma.article.count({ where: { isPublished: true } }),
+      prisma.registrationKipPip.count(),
+      prisma.memberRegistration.count(),
+      prisma.aspiration.count(),
+      prisma.registrationKipPip.count({ where: { status: 'PENDING' } }),
+      prisma.memberRegistration.count({ where: { status: 'PENDING' } }),
+      prisma.aspiration.count({ where: { status: 'UNREAD' } }),
+      prisma.user.findMany({ select: { role: true } }),
+      prisma.structure.count(),
+      prisma.structure.count({ where: { isCore: true } }),
+      prisma.category.count(),
+      prisma.article.findMany({
+        orderBy: { createdAt: 'desc' }, take: 5,
+        select: { id: true, title: true, category: true, isPublished: true, createdAt: true },
+      }),
+      prisma.memberRegistration.findMany({
+        orderBy: { createdAt: 'desc' }, take: 5,
+        select: { id: true, fullName: true, profession: true, status: true, createdAt: true },
+      }),
+      prisma.aspiration.findMany({
+        orderBy: { createdAt: 'desc' }, take: 5,
+        select: { id: true, senderName: true, category: true, status: true, createdAt: true },
+      }),
+      prisma.article.groupBy({ by: ['category'], _count: { _all: true } }),
+      prisma.article.aggregate({ _sum: { views: true } }),
+      prisma.pageView.count(),
+      prisma.pageView.count({ where: { createdAt: { gte: startOfToday } } }),
+      prisma.pageView.count({ where: { createdAt: { gte: weekAgo } } }),
+      prisma.pageView.count({ where: { createdAt: { gte: monthAgo } } }),
+      prisma.pageView.findMany({
+        where: { createdAt: { gte: days14 } },
+        select: { createdAt: true },
+      }),
+      prisma.pageView.groupBy({
+        by: ['path'], _count: { _all: true },
+        orderBy: { _count: { path: 'desc' } }, take: 8,
+      }),
+      prisma.pageView.groupBy({
+        by: ['referrer'], _count: { _all: true },
+        orderBy: { _count: { referrer: 'desc' } }, take: 6,
+      }),
+      prisma.article.findMany({
+        where: { isPublished: true, views: { gt: 0 } },
+        orderBy: { views: 'desc' }, take: 5,
+        select: { id: true, title: true, slug: true, views: true },
+      }),
+    ]);
+
+    const byRole: Record<string, number> = { admin: 0, pengurus: 0, kader: 0, genz: 0 };
+    userRows.forEach((u: { role: string }) => {
+      byRole[u.role] = (byRole[u.role] || 0) + 1;
+    });
+
+    // Kunjungan per hari (14 hari terakhir) — di-bucket di JS agar konsisten dengan zona waktu server
+    const dayKey = (d: Date) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+    const buckets: Record<string, number> = {};
+    for (let i = 13; i >= 0; i--) {
+      buckets[dayKey(new Date(Date.now() - i * 86400000))] = 0;
+    }
+    (recentViewRows as { createdAt: Date }[]).forEach((r) => {
+      const k = dayKey(new Date(r.createdAt));
+      if (k in buckets) buckets[k]++;
+    });
+    const visitsByDay = Object.entries(buckets).map(([day, count]) => ({ day, count }));
 
     res.json({
-      articles,
-      kipPip,
-      members,
-      aspirations,
-      pendingKip,
-      unreadAspirations
+      articles, publishedArticles, kipPip, members, aspirations,
+      pendingKip, pendingMembers, unreadAspirations,
+      users: userRows.length, byRole,
+      structures, coreStructures, categories,
+      latestArticles, latestMembers, latestAspirations,
+      articlesByCategory: articleGroups.map((g: { category: string; _count: { _all: number } }) => ({
+        category: g.category, count: g._count._all,
+      })),
+      totalViews: totalViewsAgg._sum.views || 0,
+      visits: { total: pageViewTotal, today: pageViewToday, week: pageViewWeek, month: pageViewMonth },
+      visitsByDay,
+      topPages: pageGroups.map((g: { path: string; _count: { _all: number } }) => ({
+        path: g.path, count: g._count._all,
+      })),
+      topReferrers: referrerGroups.map((g: { referrer: string | null; _count: { _all: number } }) => ({
+        referrer: g.referrer || 'Langsung (Direct)', count: g._count._all,
+      })),
+      topArticles: topArticlesRows,
     });
   } catch (error) {
+    console.error('Dashboard stats error:', error);
     res.status(500).json({ error: 'Failed to fetch stats' });
   }
 });
@@ -365,7 +807,7 @@ app.get('/api/multimedia', async (req, res) => {
   }
 });
 
-app.post('/api/multimedia', async (req, res) => {
+app.post('/api/multimedia', authenticateAdmin, async (req, res) => {
   try {
     const { platform, title, embedCode, order, isActive } = req.body;
     const newItem = await prisma.socialMediaEmbed.create({
@@ -377,7 +819,7 @@ app.post('/api/multimedia', async (req, res) => {
   }
 });
 
-app.put('/api/multimedia/:id', async (req, res) => {
+app.put('/api/multimedia/:id', authenticateAdmin, async (req, res) => {
   try {
     const { platform, title, embedCode, order, isActive } = req.body;
     const updated = await prisma.socialMediaEmbed.update({
@@ -390,7 +832,7 @@ app.put('/api/multimedia/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/multimedia/:id', async (req, res) => {
+app.delete('/api/multimedia/:id', authenticateAdmin, async (req, res) => {
   try {
     await prisma.socialMediaEmbed.delete({ where: { id: Number(req.params.id) } });
     res.status(204).send();
@@ -399,12 +841,297 @@ app.delete('/api/multimedia/:id', async (req, res) => {
   }
 });
 
+// ===== BERITA NASIONAL DPP (scrape pdiperjuangan.id, cache 15 menit) =====
+// Catatan: situs DPP memblokir fetch node (WAF filter fingerprint TLS/HTTP),
+// tetapi curl CLI lolos — jadi pengambilan halaman dilakukan via curl.
+let nasionalCache: { data: unknown; at: number } | null = null;
+const NASIONAL_TTL = 15 * 60 * 1000;
+
+const fetchNasionalHtml = (): Promise<string> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      'curl',
+      [
+        '-s', '-m', '25', '-L',
+        '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+        'https://pdiperjuangan.id/berita-nasional',
+      ],
+      { maxBuffer: 3 * 1024 * 1024 },
+      (err, stdout) => (err ? reject(err) : resolve(String(stdout)))
+    );
+  });
+
+app.get('/api/nasional', async (req, res) => {
+  if (nasionalCache && Date.now() - nasionalCache.at < NASIONAL_TTL) {
+    return res.json(nasionalCache.data);
+  }
+  try {
+    const html = await fetchNasionalHtml();
+    const items: { slug: string; title: string; image: string; author: string; date: string }[] = [];
+    const re =
+      /<a href="https:\/\/pdiperjuangan\.id\/artikel-detail\/([\w-]+)"[\s\S]{0,500}?<img src="([^"]+)"[\s\S]{0,500}?<p class="elipsis-2">\s*([\s\S]*?)<\/p>[\s\S]{0,500}?<span class="author">([^<]*)<\/span>\s*<span class="author-date">([\d-]*)<\/span>/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null && items.length < 8) {
+      const title = m[3]
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!title) continue;
+      items.push({
+        slug: m[1],
+        title,
+        image: m[2].replace(/^http:\/\//i, 'https://'),
+        author: m[4].trim(),
+        date: m[5].trim(),
+      });
+    }
+    if (items.length === 0) throw new Error('parsing kosong — struktur situs berubah?');
+    nasionalCache = { data: items, at: Date.now() };
+    res.json(items);
+  } catch (error) {
+    // Bila upstream gagal tapi cache lama ada, pakai cache agar UI tidak kosong
+    if (nasionalCache) return res.json(nasionalCache.data);
+    res.status(502).json({ error: 'Gagal memuat berita nasional' });
+  }
+});
+
+// ===== GALERI FOTO =====
+app.get('/api/galleries', async (req, res) => {
+  try {
+    const galleries = await prisma.gallery.findMany({
+      include: { photos: { orderBy: { order: 'asc' } } },
+      orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+    });
+    res.json(galleries);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch galleries' });
+  }
+});
+
+app.get('/api/galleries/:id', async (req, res) => {
+  try {
+    const gallery = await prisma.gallery.findUnique({
+      where: { id: Number(req.params.id) },
+      include: { photos: { orderBy: { order: 'asc' } } },
+    });
+    if (!gallery) return res.status(404).json({ error: 'Gallery not found' });
+    res.json(gallery);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch gallery' });
+  }
+});
+
+app.post('/api/galleries', authenticateAdmin, async (req, res) => {
+  try {
+    const { title, cover, isActive = true, order = 0, photos = [] } = req.body;
+    if (!title || !cover) return res.status(400).json({ error: 'Judul dan cover wajib diisi' });
+    const gallery = await prisma.gallery.create({
+      data: {
+        title,
+        cover,
+        isActive: Boolean(isActive),
+        order: Number(order) || 0,
+        photos: {
+          create: photos.map((p: { url: string; caption?: string }, i: number) => ({
+            url: p.url,
+            caption: p.caption || null,
+            order: i,
+          })),
+        },
+      },
+      include: { photos: { orderBy: { order: 'asc' } } },
+    });
+    res.status(201).json(gallery);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to create gallery' });
+  }
+});
+
+app.put('/api/galleries/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const { title, cover, isActive = true, order = 0, photos = [] } = req.body;
+    if (!title || !cover) return res.status(400).json({ error: 'Judul dan cover wajib diisi' });
+    const gallery = await prisma.gallery.update({
+      where: { id: Number(req.params.id) },
+      data: {
+        title,
+        cover,
+        isActive: Boolean(isActive),
+        order: Number(order) || 0,
+        photos: {
+          deleteMany: {},
+          create: photos.map((p: { url: string; caption?: string }, i: number) => ({
+            url: p.url,
+            caption: p.caption || null,
+            order: i,
+          })),
+        },
+      },
+      include: { photos: { orderBy: { order: 'asc' } } },
+    });
+    res.json(gallery);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update gallery' });
+  }
+});
+
+app.delete('/api/galleries/:id', authenticateAdmin, async (req, res) => {
+  try {
+    await prisma.gallery.delete({ where: { id: Number(req.params.id) } });
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete gallery' });
+  }
+});
+
+// Multer error handler (file too large, wrong type, etc.)
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'Ukuran file maksimal 5 MB' });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+  if (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  next();
+});
+
 // Serve Frontend in Production
 const frontendPath = path.join(__dirname, '../frontend/dist');
-app.use(express.static(frontendPath));
+app.use(express.static(frontendPath, {
+  setHeaders: (res, filePath) => {
+    // Asset build Vite punya nama hash → boleh cache panjang
+    if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
 
-app.use((req, res) => {
-  res.sendFile(path.join(frontendPath, 'index.html'));
+// Asset build yang sudah tidak ada (hash lama) → 404, JANGAN fallback ke index.html.
+// Kalau dijawab HTML, browser menolak file dengan error "MIME type text/html".
+app.use('/assets', (req, res) => {
+  res.status(404).end('Asset not found');
+});
+
+// Upload lama yang sudah terhapus → 404 juga, bukan HTML
+app.use('/uploads', (req, res) => {
+  res.status(404).end('File not found');
+});
+
+// Sitemap dinamis: halaman statis + semua artikel terbit (untuk Google Search Console)
+const SITE_ORIGIN = 'https://pdip-banjarnegara.id';
+
+app.get('/sitemap.xml', async (_req, res) => {
+  try {
+    const articles = await prisma.article.findMany({
+      where: { isPublished: true },
+      select: { slug: true, updatedAt: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    const latest = articles[0]?.updatedAt
+      ? articles[0].updatedAt.toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const staticUrls: [string, string, string][] = [
+      [`${SITE_ORIGIN}/`, 'daily', '1.0'],
+      [`${SITE_ORIGIN}/kabar`, 'daily', '0.9'],
+      [`${SITE_ORIGIN}/profil`, 'monthly', '0.7'],
+      [`${SITE_ORIGIN}/sikap-politik`, 'monthly', '0.7'],
+      [`${SITE_ORIGIN}/lambang`, 'yearly', '0.5'],
+      [`${SITE_ORIGIN}/multimedia`, 'weekly', '0.6'],
+      [`${SITE_ORIGIN}/galeri`, 'weekly', '0.6'],
+      [`${SITE_ORIGIN}/layanan-kip-pip`, 'monthly', '0.7'],
+      [`${SITE_ORIGIN}/gabung`, 'monthly', '0.8'],
+      [`${SITE_ORIGIN}/aspirasi`, 'monthly', '0.7'],
+      [`${SITE_ORIGIN}/kontak`, 'monthly', '0.6'],
+      [`${SITE_ORIGIN}/genz`, 'weekly', '0.6'],
+      [`${SITE_ORIGIN}/genz/feed`, 'daily', '0.5'],
+      [`${SITE_ORIGIN}/genz/care`, 'weekly', '0.5'],
+      [`${SITE_ORIGIN}/genz/academy`, 'weekly', '0.5'],
+      [`${SITE_ORIGIN}/kebijakan-privasi`, 'yearly', '0.3'],
+      [`${SITE_ORIGIN}/syarat-ketentuan`, 'yearly', '0.3'],
+    ];
+    const urls = staticUrls.map(
+      ([loc, freq, pri]) =>
+        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${latest}</lastmod>\n    <changefreq>${freq}</changefreq>\n    <priority>${pri}</priority>\n  </url>`
+    );
+    for (const a of articles) {
+      urls.push(
+        `  <url>\n    <loc>${SITE_ORIGIN}/kabar/${a.slug}</loc>\n    <lastmod>${a.updatedAt
+          .toISOString()
+          .slice(0, 10)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
+      );
+    }
+    res.set('Content-Type', 'application/xml; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=600');
+    res.send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
+    );
+  } catch (e) {
+    console.error('sitemap error:', e);
+    res.status(500).end();
+  }
+});
+
+// SPA fallback untuk route halaman.
+// Untuk halaman artikel (/kabar/:slug), meta Open Graph disuntikkan dari data
+// artikel agar judul + cover berita muncul saat link dibagikan ke WhatsApp/medsos
+// (scraper medsos tidak menjalankan JavaScript, jadi harus dari server).
+const escapeAttr = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+app.use(async (req, res) => {
+  try {
+    const match = /^\/kabar\/([a-z0-9-]+)\/?$/i.exec(req.path);
+    if (req.method === 'GET' && match) {
+      const article = await prisma.article.findFirst({
+        where: { slug: match[1], isPublished: true },
+        select: { title: true, content: true, imageUrl: true },
+      });
+      if (article) {
+        const host = req.get('host') || 'pdip-banjarnegara.id';
+        const proto =
+          String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() ||
+          (host.includes('pdip-banjarnegara.id') ? 'https' : req.protocol);
+        const origin = `${proto}://${host}`;
+        const plainRaw = (article.content || '')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const plain =
+          (plainRaw.length > 160
+            ? plainRaw.slice(0, 160).replace(/\s+\S*$/, '') + '…'
+            : plainRaw) || 'Berita DPC PDI Perjuangan Banjarnegara';
+        let image = article.imageUrl || '/logopdip.png';
+        if (image.startsWith('/')) image = origin + image;
+        // Naikkan http → https untuk domain produksi (URL absolut lama tersimpan dari upload)
+        image = image.replace(/^http:\/\/(www\.)?pdip-banjarnegara\.id/i, 'https://pdip-banjarnegara.id');
+        const ogUrl = `${origin}/kabar/${match[1]}`;
+
+        let html = await fs.promises.readFile(path.join(frontendPath, 'index.html'), 'utf8');
+        const setMeta = (prop: string, val: string) => {
+          const tag = `<meta property="${prop}" content="${escapeAttr(val)}" />`;
+          const re = new RegExp(`<meta\\s+(?:property|name)="${prop}"[^>]*>`, 'i');
+          html = re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
+        };
+        setMeta('og:title', article.title);
+        setMeta('og:description', plain);
+        setMeta('og:image', image);
+        setMeta('og:url', ogUrl);
+        setMeta('og:type', 'article');
+        setMeta('twitter:card', 'summary_large_image');
+        setMeta('twitter:title', article.title);
+        setMeta('twitter:description', plain);
+        setMeta('twitter:image', image);
+        return res.type('html').send(html);
+      }
+    }
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  } catch (error) {
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  }
 });
 
 app.listen(PORT, () => {

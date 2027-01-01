@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useYouthModeStore } from '../../store/youthModeStore';
+import { useContent, section } from '../../content/useContent';
 import { LogIn, UserPlus, LogOut, Award, MapPin } from 'lucide-react';
 
 export default function GenzProfile() {
   const { xp, level, isYouthMode } = useYouthModeStore();
+  const content = useContent();
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem('genz_user'));
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('genz_user') || '{}'));
   const [isRegister, setIsRegister] = useState(false);
@@ -51,10 +53,9 @@ export default function GenzProfile() {
     triggerToast('👋 Berhasil Keluar.');
   };
 
-  const PAC_LIST = [
-    'PAC Banjarnegara', 'PAC Batur', 'PAC Wanadadi', 'PAC Madukara', 
-    'PAC Purwareja Klampok', 'PAC Karangkobar', 'PAC Kalibening'
-  ];
+  // Daftar PAC dari CMS (dasbor admin: Konten Landing Page -> Mode GenZ -> Daftar PAC)
+  const pacContent = section(content, 'cms_pac_list');
+  const PAC_LIST = (Array.isArray(pacContent) ? pacContent : []).map((p: any) => (typeof p === 'string' ? p : p.text));
 
   return (
     <div className={`container mx-auto px-4 py-8 max-w-md min-h-[80vh] flex flex-col justify-center ${isYouthMode ? 'text-white' : 'text-brand-dark'}`}>

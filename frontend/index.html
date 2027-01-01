@@ -4,23 +4,25 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/logopdip.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PDIP Banjarnegara</title>
+    <title>DPC PDI Perjuangan Banjarnegara</title>
+    <meta name="description" content="Website resmi DPC PDI Perjuangan Kabupaten Banjarnegara — berita, kegiatan, multimedia, aspirasi, dan layanan masyarakat." />
+    <meta property="og:site_name" content="DPC PDI Perjuangan Banjarnegara" />
+    <meta property="og:title" content="DPC PDI Perjuangan Banjarnegara" />
+    <meta property="og:description" content="Website resmi DPC PDI Perjuangan Kabupaten Banjarnegara — berita, kegiatan, multimedia, aspirasi, dan layanan masyarakat." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://pdip-banjarnegara.id/" />
+    <meta property="og:image" content="https://pdip-banjarnegara.id/logopdip.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DPC PDI Perjuangan Banjarnegara" />
+    <meta name="twitter:description" content="Website resmi DPC PDI Perjuangan Kabupaten Banjarnegara — berita, kegiatan, multimedia, aspirasi, dan layanan masyarakat." />
+    <meta name="twitter:image" content="https://pdip-banjarnegara.id/logopdip.png" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#cc0000" />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('Service Worker registered!', reg))
-            .catch(err => console.log('Service Worker registration failed: ', err));
-        });
-      }
-    </script>
   </body>
 </html>

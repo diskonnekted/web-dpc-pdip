@@ -2,33 +2,13 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, MessageCircle, Share2, Music, ChevronUp, ChevronDown, Send, X } from 'lucide-react';
 import { useYouthModeStore } from '../../store/youthModeStore';
-
-const DUMMY_VIDEOS = [
-  {
-    id: 1,
-    url: 'https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    title: 'Gotong Royong di Era Digital',
-    author: '@marhaen_muda',
-    likes: 1240,
-    comments: [
-      { user: '@budi_pdi', text: 'Bener banget! Digitalisasi gotong royong mantap!' },
-      { user: '@siti_muda', text: 'Bermanfaat sekali kontennya kak.' }
-    ]
-  },
-  {
-    id: 2,
-    url: 'https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-    title: 'Literasi Digital Anti Scam!',
-    author: '@windy_tech',
-    likes: 3450,
-    comments: [
-      { user: '@jokobnr', text: 'Penting nih buat emak-emak biar ga ketipu scam' },
-      { user: '@lutfi_digital', text: 'Terima kasih edukasinya DPC!' }
-    ]
-  }
-];
+import { useContent, section } from '../../content/useContent';
 
 const MarhaenFeed = () => {
+  const content = useContent();
+  const marhaenC = section(content, 'cms_marhaen_feed');
+  // Video feed dari CMS (dasbor admin: Konten Landing Page -> Mode GenZ)
+  const DUMMY_VIDEOS = marhaenC.videos || [];
   const [currentIndex, setCurrentIndex] = useState(0);
   const [likedList, setLikedList] = useState<number[]>([]);
   const [commentsData, setCommentsData] = useState(DUMMY_VIDEOS);
@@ -68,10 +48,10 @@ const MarhaenFeed = () => {
   const handleLike = () => {
     if (isLiked) {
       setLikedList(prev => prev.filter(id => id !== activeVideo.id));
-      setCommentsData(prev => prev.map(v => v.id === activeVideo.id ? { ...v, likes: v.likes - 1 } : v));
+      setCommentsData((prev: any[]) => prev.map((v: any) => v.id === activeVideo.id ? { ...v, likes: v.likes - 1 } : v));
     } else {
-      setLikedList(prev => [...prev, activeVideo.id]);
-      setCommentsData(prev => prev.map(v => v.id === activeVideo.id ? { ...v, likes: v.likes + 1 } : v));
+      setLikedList((prev: number[]) => [...prev, activeVideo.id]);
+      setCommentsData((prev: any[]) => prev.map((v: any) => v.id === activeVideo.id ? { ...v, likes: v.likes + 1 } : v));
       addXp(20);
       triggerToast('💎 Menonton & Menyukai Video: +20 XP!');
     }
@@ -87,7 +67,7 @@ const MarhaenFeed = () => {
     e.preventDefault();
     if (!newComment.trim()) return;
 
-    setCommentsData(prev => prev.map(v => {
+    setCommentsData((prev: any[]) => prev.map((v: any) => {
       if (v.id === activeVideo.id) {
         return {
           ...v,
@@ -212,7 +192,7 @@ const MarhaenFeed = () => {
               </div>
 
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {activeVideo.comments.map((c, i) => (
+                {activeVideo.comments.map((c: any, i: number) => (
                   <div key={i} className="flex flex-col">
                     <span className="text-xs text-brand-red font-bold">{c.user}</span>
                     <p className="text-sm text-gray-200 mt-0.5">{c.text}</p>

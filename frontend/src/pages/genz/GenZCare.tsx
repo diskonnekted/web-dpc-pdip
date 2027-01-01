@@ -1,11 +1,16 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Briefcase, HeartPulse, ShieldCheck, Leaf, X, CheckCircle, ExternalLink, Calendar, MapPin } from 'lucide-react';
+import { Briefcase, HeartPulse, ShieldCheck, Leaf, X, CheckCircle, Calendar, MapPin } from 'lucide-react';
 import { useYouthModeStore } from '../../store/youthModeStore';
+import { useContent, section } from '../../content/useContent';
 
 const GenZCare = () => {
   const { isYouthMode, addXp } = useYouthModeStore();
+  const content = useContent();
+  const careC = section(content, 'cms_genz_care'); // lowongan & aksi relawan dari Pengaturan/Admin
+  const jobs = careC?.jobs ?? [];
+  const volunteers = careC?.volunteers ?? [];
   const [activeModalId, setActiveModalId] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState('');
   const [scamAnswered, setScamAnswered] = useState(false);
@@ -162,12 +167,11 @@ const GenZCare = () => {
                   <p className="text-sm text-gray-400 mb-6">Mendukung UMKM & usaha lokal di Kabupaten Banjarnegara dengan mempertemukan gig-workers lokal.</p>
                   
                   <div className="space-y-4">
-                    {[
-                      { title: 'Social Media Admin', biz: 'Kopi Marhaen Banjarnegara', salary: 'Rp 1.5 - 2.5 jt' },
-                      { title: 'Desainer Grafis Freelance', biz: 'Batik Tulis Gumelem', salary: 'Project-based' },
-                      { title: 'Content Creator TikTok', biz: 'Kuliner Dawet Ayu', salary: 'Rp 2 jt / bln' }
-                    ].map((job, idx) => (
-                      <div key={idx} className={`p-4 rounded-xl border flex justify-between items-center ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
+                    {jobs.length === 0 && (
+                      <p className="text-sm text-gray-500">Belum ada lowongan terbaru. Cek lagi nanti.</p>
+                    )}
+                    {jobs.map((job: any) => (
+                      <div key={job.id ?? job.title} className={`p-4 rounded-xl border flex justify-between items-center ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
                         <div>
                           <h4 className="font-bold">{job.title}</h4>
                           <p className="text-xs text-gray-500 dark:text-gray-400">{job.biz}</p>
@@ -196,13 +200,13 @@ const GenZCare = () => {
                       <p className="font-medium text-lg">Kamu menerima file "Undangan_Pernikahan.apk" di WhatsApp dari nomor tidak dikenal. Apa tindakanmu?</p>
                       <button 
                         onClick={() => handleScamAnswer(false)}
-                        className={`w-full text-left p-4 rounded-xl border transition-all ${isYouthMode ? 'bg-zinc-800 border-zinc-700 hover:bg-zinc-750' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
+                        className={`w-full text-left p-4 rounded-xl border transition-all ${isYouthMode ? 'bg-zinc-800 border-zinc-700 hover:bg-zinc-700' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
                       >
                         A. Klik & install untuk melihat siapa yang menikah.
                       </button>
                       <button 
                         onClick={() => handleScamAnswer(true)}
-                        className={`w-full text-left p-4 rounded-xl border transition-all ${isYouthMode ? 'bg-zinc-800 border-zinc-700 hover:bg-zinc-750' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
+                        className={`w-full text-left p-4 rounded-xl border transition-all ${isYouthMode ? 'bg-zinc-800 border-zinc-700 hover:bg-zinc-700' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
                       >
                         B. Hapus pesan tersebut segera dan jangan menginstalnya karena berbahaya.
                       </button>
@@ -240,29 +244,11 @@ const GenZCare = () => {
                   <p className="text-sm text-gray-400 mb-6">DPC PDIP Banjarnegara bekerjasama dengan psikolog profesional untuk memberikan layanan konsultasi kesehatan mental gratis.</p>
                   
                   <div className="space-y-4">
-                    {[
-                      { name: 'Dr. Linda Lestari, M.Psi', spec: 'Spesialis Depresi & Kecemasan Remaja', wa: '0812-3456-7890' },
-                      { name: 'Rahmat Hidayat, S.Psi', spec: 'Konseling Karir & Tekanan Sosial', wa: '0812-9876-5432' }
-                    ].map((doc, idx) => (
-                      <div key={idx} className={`p-4 rounded-xl border flex flex-col gap-2 ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
-                        <div>
-                          <h4 className="font-bold">{doc.name}</h4>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">{doc.spec}</p>
-                        </div>
-                        <a 
-                          href={`https://wa.me/${doc.wa.replace('-', '')}`} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            addXp(10);
-                            triggerToast('💬 Menghubungi hotline konseling: +10 XP!');
-                          }}
-                          className="w-full text-center py-2 bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-1"
-                        >
-                          Hubungi Konselor <ExternalLink size={12} />
-                        </a>
-                      </div>
-                    ))}
+                    <div className={`p-4 rounded-xl border ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+                        Daftar konselor mitra sedang dikurasi oleh sekretariat DPC. Untuk bantuan segera, hubungi Kantor DPC PDI Perjuangan Banjarnegara (Jl. Letnan Karjono No 21, Parakancanggah) atau layanan kesehatan jiwa nasional <strong>119 ext. 8</strong>.
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -274,11 +260,11 @@ const GenZCare = () => {
                   <p className="text-sm text-gray-400 mb-6">Ikuti gerakan gotong-royong nyata untuk menjaga alam dan kelestarian Banjarnegara.</p>
                   
                   <div className="space-y-4">
-                    {[
-                      { title: 'Tanam 1000 Pohon Dieng', date: 'Minggu, 21 Juni 2026', loc: 'Kawasan Wisata Dieng' },
-                      { title: 'Clean-Up Sungai Serayu', date: 'Sabtu, 27 Juni 2026', loc: 'Pinggiran Sungai Serayu' }
-                    ].map((act, idx) => (
-                      <div key={idx} className={`p-4 rounded-xl border flex flex-col gap-3 ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
+                    {volunteers.length === 0 && (
+                      <p className="text-sm text-gray-500">Belum ada aksi relawan terbaru. Cek lagi nanti.</p>
+                    )}
+                    {volunteers.map((act: any) => (
+                      <div key={act.id ?? act.title} className={`p-4 rounded-xl border flex flex-col gap-3 ${isYouthMode ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-50 border-gray-100'}`}>
                         <div>
                           <h4 className="font-bold">{act.title}</h4>
                           <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1 mt-1"><Calendar size={12} /> {act.date}</p>

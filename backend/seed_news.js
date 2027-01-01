@@ -1,4 +1,7 @@
 // Menggunakan native fetch
+// API_URL mengikuti lingkungan: set `API_URL=https://pdip-banjarnegara.id` saat dijalankan di server
+const API_URL = process.env.API_URL || 'http://localhost:5000';
+
 const articles = [
   {
     title: 'Sukses Gelar Musancab 2026, PDIP Banjarnegara Panaskan Mesin Partai',
@@ -23,7 +26,7 @@ const articles = [
 async function seed() {
   for (const article of articles) {
     try {
-      const res = await fetch('http://localhost:5000/api/articles', {
+      const res = await fetch(`${API_URL}/api/articles`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

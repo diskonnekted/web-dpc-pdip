@@ -1,54 +1,62 @@
 
 import { motion } from 'framer-motion';
 import { Trophy, Star, PlayCircle, HeartHandshake, BookOpen, Users, Zap, Award } from 'lucide-react';
-import { useYouthModeStore } from '../../store/youthModeStore';
+import { useYouthModeStore, XP_PER_LEVEL } from '../../store/youthModeStore';
+import { useContent, section } from '../../content/useContent';
 import { Link } from 'react-router-dom';
 
 const GenzHome = () => {
   const { xp, level, isYouthMode } = useYouthModeStore();
+
+  // identitas kader dari halaman profil (localStorage 'genz_user'); null jika belum masuk
+  const genzUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('genz_user') || 'null');
+    } catch {
+      return null;
+    }
+  })();
+  const content = useContent();
+  const genzC = section(content, 'cms_genz_home');
+
+  const statIcons = [
+    <Users className="text-blue-500" size={24} />,
+    <HeartHandshake className="text-pink-500" size={24} />,
+    <BookOpen className="text-green-500" size={24} />,
+  ];
 
   const userBadges = [
     { name: 'First Blood', desc: 'Rekrut 1 KTA', icon: <Award size={20} className="text-red-500" /> },
     { name: 'Explorer', desc: 'Lapor TPS', icon: <Award size={20} className="text-blue-400" /> },
   ];
 
+  // Leaderboard dari CMS + entri user dinamis (Naik peringkat saat XP bertambah)
   const leaderboard = [
-    { rank: 1, name: 'Siti Rahma', PAC: 'PAC Batur', level: 15, xp: 4500, avatar: '/avatar_siti.png' },
-    { rank: 2, name: 'Budi Santoso', PAC: 'PAC Wanadadi', level: 12, xp: 3200, avatar: '/avatar_budi.png' },
-    { rank: 3, name: 'Mas Windy', PAC: 'PAC Banjarnegara', level: level, xp: xp, isUser: true, avatar: '/avatar_windy.png' },
-    { rank: 4, name: 'Lia Ananda', PAC: 'PAC Purwareja Klampok', level: 9, xp: 1850, avatar: '/avatar_lia.png' },
-    { rank: 5, name: 'Aditya Pratama', PAC: 'PAC Madukara', level: 8, xp: 1500, avatar: '/avatar_aditya.png' }
-  ].sort((a, b) => b.xp - a.xp); // Dynamic sort so user moves up if they gain XP!
+    ...(genzC.leaderboard || []).map((l: any) => ({ name: l.name, PAC: l.PAC, level: l.level, xp: l.xp, avatar: l.avatar })),
+    { name: genzUser?.name || 'Tamu', PAC: genzUser?.pac || 'Belum terdaftar', level: level, xp: xp, isUser: true, avatar: genzUser?.avatar || '/avatar_windy.png' },
+  ].sort((a, b) => b.xp - a.xp).map((entry, i) => ({ ...entry, rank: i + 1 }));
 
-  const recentActivities = [
-    { user: '@siti_rahma', action: 'menyelesaikan kuis', detail: 'Digital Activist', time: '2 menit lalu', xp: '+500 XP' },
-    { user: '@rendy_bnr', action: 'mendaftar relawan', detail: 'Tanam 1000 Pohon Dieng', time: '10 menit lalu', xp: '+50 XP' },
-    { user: '@lia_ananda', action: 'menyukai video', detail: 'Literasi Digital Anti Scam!', time: '15 menit lalu', xp: '+20 XP' }
-  ];
+  const recentActivities = genzC.activities || [];
 
   return (
     <div className={`container mx-auto px-4 py-8 max-w-5xl min-h-[80vh] ${isYouthMode ? 'text-white' : 'text-brand-dark'}`}>
       
       {/* Community Stats Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        {[
-          { title: 'Kader Muda Bergabung', val: '1,425', desc: 'Anak muda Banjarnegara', icon: <Users className="text-blue-500" size={24} /> },
-          { title: 'Total Gotong-Royong', val: '124 Aksi', desc: 'Pendidikan & Lingkungan', icon: <HeartHandshake className="text-pink-500" size={24} /> },
-          { title: 'Kaderisasi Aktif', val: '840 Lulus', desc: 'Modul Marhaen Academy', icon: <BookOpen className="text-green-500" size={24} /> }
-        ].map((stat, i) => (
+        {(genzC.stats || []).map((stat: any, i: number) => (
           <motion.div
             key={i}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1 }}
-            className={`p-6 rounded-2xl border flex items-center justify-between shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-150'}`}
+            className={`p-6 rounded-2xl border flex items-center justify-between shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}
           >
             <div>
               <span className="text-xs text-gray-500 uppercase tracking-wider font-bold">{stat.title}</span>
               <h3 className="text-3xl font-extrabold mt-1">{stat.val}</h3>
               <p className="text-xs text-gray-400 mt-0.5">{stat.desc}</p>
             </div>
-            <div className={`p-3 rounded-xl ${isYouthMode ? 'bg-zinc-850' : 'bg-gray-50'}`}>{stat.icon}</div>
+            <div className={`p-3 rounded-xl ${isYouthMode ? 'bg-zinc-800' : 'bg-gray-50'}`}>{statIcons[i % statIcons.length]}</div>
           </motion.div>
         ))}
       </div>
@@ -61,16 +69,24 @@ const GenzHome = () => {
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`rounded-2xl p-6 md:p-8 shadow-xl border ${isYouthMode ? 'bg-zinc-900/80 backdrop-blur-xl border-zinc-800' : 'bg-white border-gray-150'}`}
+            className={`rounded-2xl p-6 md:p-8 shadow-xl border ${isYouthMode ? 'bg-zinc-900/80 backdrop-blur-xl border-zinc-800' : 'bg-white border-gray-200'}`}
           >
             <div className="flex flex-col md:flex-row items-center gap-6 mb-8">
               <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-brand-red to-orange-500 p-1 flex-shrink-0">
-                <img src="/avatar_windy.png" alt="Mas Windy Avatar" className="w-full h-full rounded-full object-cover border-2 border-white dark:border-zinc-900" />
+                <img src={genzUser?.avatar || '/avatar_windy.png'} alt="Avatar Kader" className="w-full h-full rounded-full object-cover border-2 border-white dark:border-zinc-900" />
               </div>
               <div className="flex-1 text-center md:text-left w-full">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                  <h1 className="text-3xl font-extrabold mb-1">Mas Windy (Kamu)</h1>
-                  <span className="px-3 py-1 bg-brand-red/20 text-brand-red font-bold text-xs rounded-full w-max mx-auto md:mx-0">Kader PAC Banjarnegara</span>
+                  <h1 className="text-3xl font-extrabold mb-1">
+                    {genzUser?.name ? `${genzUser.name} (Kamu)` : 'Tamu (Kamu)'}
+                  </h1>
+                  {genzUser?.pac ? (
+                    <span className="px-3 py-1 bg-brand-red/20 text-brand-red font-bold text-xs rounded-full w-max mx-auto md:mx-0">Kader {genzUser.pac}</span>
+                  ) : (
+                    <a href="/genz/profile" className="px-3 py-1 bg-brand-red text-white font-bold text-xs rounded-full w-max mx-auto md:mx-0 hover:bg-red-700 transition-colors">
+                      Masuk / Daftar Kader
+                    </a>
+                  )}
                 </div>
                 <p className="text-brand-red font-bold mb-3 mt-1">Level {level} - Kader Muda</p>
                 
@@ -78,11 +94,13 @@ const GenzHome = () => {
                 <div className="w-full bg-gray-200 dark:bg-zinc-800 rounded-full h-4 mb-2 overflow-hidden border dark:border-zinc-700">
                   <motion.div 
                     initial={{ width: 0 }}
-                    animate={{ width: `${(xp % 1000) / 10}%` }}
+                    animate={{ width: `${((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100}%` }}
                     className="bg-brand-red h-4 rounded-full"
                   />
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 text-right font-medium">{xp} / 2000 XP to next level</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 text-right font-medium">
+                  {xp} XP total • {xp % XP_PER_LEVEL} / {XP_PER_LEVEL} ke level berikutnya
+                </p>
               </div>
             </div>
 
@@ -134,7 +152,7 @@ const GenzHome = () => {
         <div className="space-y-8">
           
           {/* Leaderboard Widget */}
-          <div className={`p-6 rounded-2xl border shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-150'}`}>
+          <div className={`p-6 rounded-2xl border shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}>
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><Trophy className="text-yellow-500" size={20}/> Top Ranks Banjarnegara</h2>
             <div className="space-y-4">
               {leaderboard.map((lead, i) => (
@@ -151,7 +169,15 @@ const GenzHome = () => {
                   }`}>
                     #{i + 1}
                   </span>
-                  <img src={lead.avatar} alt={lead.name} className="w-8 h-8 rounded-full object-cover" />
+                  <img
+                    src={lead.avatar || '/logopdip.png'}
+                    alt={lead.name}
+                    className="w-8 h-8 rounded-full object-cover"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.src.endsWith('/logopdip.png')) img.src = '/logopdip.png';
+                    }}
+                  />
                   <div className="flex-1 min-w-0">
                     <h4 className="font-bold text-sm truncate">{lead.name}</h4>
                     <p className="text-[10px] text-gray-500">{lead.PAC}</p>
@@ -166,16 +192,16 @@ const GenzHome = () => {
           </div>
 
           {/* Live Feed Widget */}
-          <div className={`p-6 rounded-2xl border shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-150'}`}>
+          <div className={`p-6 rounded-2xl border shadow-sm ${isYouthMode ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-gray-200'}`}>
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><Zap className="text-brand-red animate-pulse" size={20}/> Aktivitas Kader</h2>
             <div className="space-y-4">
-              {recentActivities.map((act, i) => (
+              {recentActivities.map((act: any, i: number) => (
                 <div key={i} className="text-xs space-y-1">
                   <div className="flex justify-between items-start gap-1">
                     <span className="font-bold text-brand-red">{act.user}</span>
                     <span className="text-[9px] text-gray-400">{act.time}</span>
                   </div>
-                  <p className="text-gray-650 dark:text-gray-300 font-medium">
+                  <p className="text-gray-600 dark:text-gray-300 font-medium">
                     {act.action} <span className="font-bold underline">{act.detail}</span>
                   </p>
                   <span className="inline-block bg-green-500/10 text-green-500 font-bold px-1.5 py-0.5 rounded text-[10px]">

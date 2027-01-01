@@ -1,4 +1,3 @@
-import { adminFetch } from '../../lib/adminApi';
 import React, { useState, useEffect } from 'react';
 import { Save } from 'lucide-react';
 
@@ -11,7 +10,7 @@ const AdminPengaturan = () => {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const res = await adminFetch('/api/settings');
+        const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/settings');
         const data = await res.json();
         setSettings(prev => ({ ...prev, ...data }));
       } catch (error) {
@@ -28,8 +27,12 @@ const AdminPengaturan = () => {
     setSaving(true);
     setMessage('');
     try {
-      const res = await adminFetch('/api/settings', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/settings', {
         method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('admin_token') || ''}`,
+        },
         body: JSON.stringify(settings)
       });
       if (res.ok) setMessage('Pengaturan berhasil disimpan!');

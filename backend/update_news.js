@@ -1,3 +1,8 @@
+// API_URL mengikuti lingkungan: set `API_URL=https://pdip-banjarnegara.id` saat dijalankan di server
+const API_URL = process.env.API_URL || 'http://localhost:5000';
+
+// PERINGATAN: skrip ini MENGHAPUS semua artikel di target API sebelum membuat ulang.
+// Jalankan hanya jika memang benar-benar ingin reset artikel.
 async function update() {
   const mediaImages = [
     '/media/84165_pdip-cegah-stunting.jpeg',
@@ -6,13 +11,13 @@ async function update() {
   ];
 
   try {
-    const res = await fetch('http://localhost:5000/api/articles');
+    const res = await fetch(`${API_URL}/api/articles`);
     const articles = await res.json();
     
     // We update them by deleting and recreating, or we can add an update endpoint.
     // Wait, the API doesn't have an update endpoint. So deleting and recreating is easier.
     for (const article of articles) {
-      await fetch(`http://localhost:5000/api/articles/${article.id}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/articles/${article.id}`, { method: 'DELETE' });
     }
 
     const newArticles = [
@@ -37,7 +42,7 @@ async function update() {
     ];
 
     for (const article of newArticles) {
-      await fetch('http://localhost:5000/api/articles', {
+      await fetch(`${API_URL}/api/articles`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(article)

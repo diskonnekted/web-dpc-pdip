@@ -12,7 +12,13 @@ async function main() {
   });
 
   if (existingAdmin) {
-    console.log(`User '${username}' sudah ada di database.`);
+    // Pastikan role user admin utama tetap 'admin'
+    if (existingAdmin.role !== 'admin') {
+      await prisma.user.update({ where: { id: existingAdmin.id }, data: { role: 'admin' } });
+      console.log(`Role user '${username}' diperbarui menjadi 'admin'.`);
+    } else {
+      console.log(`User '${username}' sudah ada di database.`);
+    }
     return;
   }
 
@@ -22,6 +28,8 @@ async function main() {
     data: {
       username,
       password: hashedPassword,
+      name: 'Administrator',
+      role: 'admin',
     },
   });
 
