@@ -133,14 +133,21 @@ const Multimedia = () => {
                   </div>
                 </div>
                 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8 items-stretch">
                   {youtubeItems.map((item) => (
-                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex flex-col">
-                      <div className="aspect-w-16 aspect-h-9 w-full h-[300px] md:h-[400px]" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
-                      <div className="mt-4 border-t border-gray-100 pt-4">
-                        <h3 className="font-bold text-lg text-brand-dark">{item.title}</h3>
+                    <article key={item.id} className="group bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden flex flex-col h-full transition-shadow hover:shadow-xl">
+                      <div className="relative w-full aspect-video bg-black overflow-hidden shrink-0">
+                        <div
+                          className="pdi-embed absolute inset-0 h-full w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full"
+                          dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}
+                        ></div>
                       </div>
-                    </div>
+                      <div className="flex-1 p-4 border-t border-gray-100 flex items-start">
+                        <h3 className="font-bold text-base md:text-lg text-brand-dark leading-snug line-clamp-3">
+                          {item.title}
+                        </h3>
+                      </div>
+                    </article>
                   ))}
                 </div>
               </section>
@@ -161,9 +168,17 @@ const Multimedia = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {instagramItems.map((item) => (
-                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[560px] overflow-hidden">
-                      <div className="w-full" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
-                    </div>
+                    <article key={item.id} className="group bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden flex flex-col h-full">
+                      <div className="flex-1 w-full overflow-hidden p-4 flex justify-center">
+                        <div
+                          className="pdi-embed w-full [&_iframe]:w-full [&_iframe]:h-full [&_blockquote]:w-full [&_blockquote]:min-w-0"
+                          dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}
+                        ></div>
+                      </div>
+                      <div className="p-4 border-t border-gray-100">
+                        <h3 className="font-bold text-base md:text-lg text-brand-dark leading-snug line-clamp-3">{item.title}</h3>
+                      </div>
+                    </article>
                   ))}
                 </div>
               </section>
@@ -184,9 +199,17 @@ const Multimedia = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {tiktokItems.map((item) => (
-                    <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[620px] overflow-hidden">
-                      <div className="w-full" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
-                    </div>
+                    <article key={item.id} className="group bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden flex flex-col h-full">
+                      <div className="flex-1 w-full overflow-hidden p-4 flex justify-center">
+                        <div
+                          className="pdi-embed w-full [&_iframe]:w-full [&_iframe]:h-full"
+                          dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}
+                        ></div>
+                      </div>
+                      <div className="p-4 border-t border-gray-100">
+                        <h3 className="font-bold text-base md:text-lg text-brand-dark leading-snug line-clamp-3">{item.title}</h3>
+                      </div>
+                    </article>
                   ))}
                 </div>
               </section>
