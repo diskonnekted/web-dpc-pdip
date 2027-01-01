@@ -1,3 +1,4 @@
+import { adminFetch } from '../../lib/adminApi';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, Play, Camera, Video } from 'lucide-react';
 
@@ -18,7 +19,7 @@ const AdminMultimedia = () => {
 
   const fetchItems = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/multimedia');
+      const res = await adminFetch('/api/multimedia');
       const data = await res.json();
       setItems(data);
     } catch (error) {
@@ -36,11 +37,10 @@ const AdminMultimedia = () => {
     e.preventDefault();
     try {
       const method = formData.id ? 'PUT' : 'POST';
-      const url = formData.id ? `http://localhost:5000/api/multimedia/${formData.id}` : (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/multimedia';
+      const url = formData.id ? `/api/multimedia/${formData.id}` : '/api/multimedia';
       
-      await fetch(url, {
+      await adminFetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
       
@@ -55,7 +55,7 @@ const AdminMultimedia = () => {
   const handleDelete = async (id: number) => {
     if (!window.confirm('Hapus konten multimedia ini?')) return;
     try {
-      await fetch(`http://localhost:5000/api/multimedia/${id}`, { method: 'DELETE' });
+      await adminFetch(`/api/multimedia/${id}`, { method: 'DELETE' });
       fetchItems();
     } catch (error) {
       console.error(error);

@@ -1,10 +1,11 @@
+import { API_BASE_URL, getAdminAuthHeaders } from '../../lib/adminApi';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Edit, Trash2, X, RefreshCw, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Konfigurasi API
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api';
+const API_URL = API_BASE_URL + '/api';
 
 interface Article {
   id: number;
@@ -57,7 +58,7 @@ const AdminBerita = () => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await axios.post(`${API_URL}/articles`, formData);
+      await axios.post(`${API_URL}/articles`, formData, { headers: getAdminAuthHeaders() });
       setIsModalOpen(false);
       setFormData({ title: '', category: 'Nasional', content: '', imageUrl: '' });
       fetchArticles(); // Refresh data
@@ -72,7 +73,7 @@ const AdminBerita = () => {
   const handleDelete = async (id: number) => {
     if (window.confirm('Apakah Anda yakin ingin menghapus berita ini?')) {
       try {
-        await axios.delete(`${API_URL}/articles/${id}`);
+        await axios.delete(`${API_URL}/articles/${id}`, { headers: getAdminAuthHeaders() });
         fetchArticles(); // Refresh data
       } catch (error) {
         console.error('Error deleting article:', error);

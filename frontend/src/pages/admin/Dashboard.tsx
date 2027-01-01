@@ -1,3 +1,4 @@
+import { adminFetch } from '../../lib/adminApi';
 import { useState, useEffect } from 'react';
 import { Users, FileText, Activity, MessageSquare } from 'lucide-react';
 
@@ -14,7 +15,8 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/dashboard/stats');
+        const res = await adminFetch('/api/dashboard/stats');
+        if (!res.ok) return;
         const data = await res.json();
         setStats(data);
       } catch (error) {

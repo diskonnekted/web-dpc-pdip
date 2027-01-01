@@ -1,3 +1,4 @@
+import { adminFetch } from '../../lib/adminApi';
 import { useState, useEffect } from 'react';
 import { CheckCircle, Clock } from 'lucide-react';
 
@@ -20,7 +21,8 @@ const AdminGabung = () => {
 
   const fetchMembers = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/members');
+      const res = await adminFetch('/api/members');
+      if (!res.ok) return;
       const data = await res.json();
       setMembers(data);
     } catch (error) {
@@ -36,9 +38,8 @@ const AdminGabung = () => {
 
   const handleUpdateStatus = async (id: number, newStatus: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/members/${id}`, {
+      const res = await adminFetch(`/api/members/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
       if (res.ok) {

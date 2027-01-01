@@ -1,3 +1,4 @@
+import { adminFetch } from '../../lib/adminApi';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2 } from 'lucide-react';
 
@@ -17,7 +18,7 @@ const AdminStruktur = () => {
 
   const fetchStructures = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/structures');
+      const res = await adminFetch('/api/structures');
       const data = await res.json();
       setStructures(data);
     } catch (error) {
@@ -35,11 +36,10 @@ const AdminStruktur = () => {
     e.preventDefault();
     try {
       const method = formData.id ? 'PUT' : 'POST';
-      const url = formData.id ? `http://localhost:5000/api/structures/${formData.id}` : (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/structures';
+      const url = formData.id ? `/api/structures/${formData.id}` : '/api/structures';
       
-      await fetch(url, {
+      await adminFetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
       
@@ -54,7 +54,7 @@ const AdminStruktur = () => {
   const handleDelete = async (id: number) => {
     if (!window.confirm('Yakin ingin menghapus pengurus ini?')) return;
     try {
-      await fetch(`http://localhost:5000/api/structures/${id}`, { method: 'DELETE' });
+      await adminFetch(`/api/structures/${id}`, { method: 'DELETE' });
       fetchStructures();
     } catch (error) {
       console.error(error);

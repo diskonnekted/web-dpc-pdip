@@ -1,3 +1,4 @@
+import { adminFetch } from '../../lib/adminApi';
 import { useState, useEffect } from 'react';
 import { CheckCircle, XCircle, Clock } from 'lucide-react';
 
@@ -21,7 +22,8 @@ const AdminKipPip = () => {
 
   const fetchRegistrations = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/kippip');
+      const res = await adminFetch('/api/kippip');
+      if (!res.ok) return;
       const data = await res.json();
       setRegistrations(data);
     } catch (error) {
@@ -37,9 +39,8 @@ const AdminKipPip = () => {
 
   const handleUpdateStatus = async (id: number, newStatus: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/kippip/${id}`, {
+      const res = await adminFetch(`/api/kippip/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
       if (res.ok) {
