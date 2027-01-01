@@ -10,14 +10,52 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import crypto from 'crypto';
 import { execFile } from 'child_process';
+import { rateLimit } from 'express-rate-limit';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
+// Secret JWT: WAJIB dari .env. Kalau tidak ada, dibuat acak per-proses (bukan string
+// statis yang bisa ditebak publik) + peringatan, sehingga token lama jadi tidak valid
+// alih-alih memakai kunci publik 'pdip_secret_key_123'.
+const JWT_SECRET: string = process.env.JWT_SECRET || (() => {
+  console.warn('[PERINGATAN] JWT_SECRET tidak diset di .env — memakai secret acak sementara. Token akan dipatahkan setiap restart.');
+  return crypto.randomBytes(48).toString('hex');
+})();
+
 const app = express();
+// percaya X-Forwarded-For dari nginx (1 hop) agar IP klien terbaca benar
+app.set('trust proxy', 1);
 const prisma = new PrismaClient();
+
+// --- Rate limiting ---------------------------------------------------------
+// Lindungi login dari brute-force dan endpoint upload/aspirasi publik dari spam.
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  limit: 10,                 // maks 10 percobaan login per IP per 15 menit
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' },
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 jam
+  limit: 40,                 // maks 40 upload per IP per jam
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak unggahan. Coba lagi nanti.' },
+});
+
+const publicPostLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 jam
+  limit: 20,                 // maks 20 kiriman publik per IP per jam (aspirasi, kippip, gabung)
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak kiriman. Coba lagi nanti.' },
+});
 
 // Multer setup for image uploads
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -48,7 +86,21 @@ const upload = multer({
   },
 });
 
-app.use(cors());
+// CORS: hanya domain resmi + dev lokal
+const ALLOWED_ORIGINS = [
+  'https://pdip-banjarnegara.id',
+  'https://www.pdip-banjarnegara.id',
+  'http://localhost:3001',
+  'http://localhost:5173',
+];
+app.use(cors({
+  origin: (origin, cb) => {
+    // request tanpa Origin (curl, server-ke-server, same-origin navigasi) → izinkan
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    return cb(null, false);
+  },
+  credentials: true,
+}));
 app.use(express.json());
 
 // Middleware: proteksi endpoint admin (verifikasi JWT Bearer token)
@@ -59,7 +111,7 @@ const authenticateAdmin = (req: any, res: any, next: any) => {
   }
   const token = authHeader.split(' ')[1];
   try {
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'pdip_secret_key_123');
+    const decoded: any = jwt.verify(token, JWT_SECRET);
     // Hanya admin & pengurus boleh mengelola konten dasbor
     if (!decoded.role || !['admin', 'pengurus'].includes(decoded.role)) {
       return res.status(403).json({ error: 'Role akun tidak memiliki akses ke dasbor.' });
@@ -78,7 +130,7 @@ const requireRole = (...roles: string[]) => (req: any, res: any, next: any) => {
   }
   const token = authHeader.split(' ')[1];
   try {
-    const decoded: any = jwt.verify(token, process.env.JWT_SECRET || 'pdip_secret_key_123');
+    const decoded: any = jwt.verify(token, JWT_SECRET);
     if (!roles.includes(decoded.role)) {
       return res.status(403).json({ error: 'Hanya admin yang boleh mengakses fitur ini.' });
     }
@@ -90,7 +142,12 @@ const requireRole = (...roles: string[]) => (req: any, res: any, next: any) => {
 };
 
 // Serve uploaded images statically
-app.use('/uploads', express.static(uploadsDir));
+app.use('/uploads', express.static(uploadsDir, {
+  setHeaders: (res) => {
+    // Nama file upload unik & tidak berubah → boleh cache lama
+    res.setHeader('Cache-Control', 'public, max-age=2592000');
+  },
+}));
 
 // Upload endpoint (cover & inline images)
 app.post('/api/upload', authenticateAdmin, upload.single('image'), (req, res) => {
@@ -155,18 +212,18 @@ const publicUploadUrl = (req: any, folder: string, filename: string) => {
 };
 
 // Foto diri & foto KTP
-app.post('/api/kippip/upload/self', uploadKipPipImage.single('file'), (req, res) => {
+app.post('/api/kippip/upload/self', uploadLimiter, uploadKipPipImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({ url: publicUploadUrl(req, 'kippip', req.file.filename) });
 });
 
-app.post('/api/kippip/upload/ktp', uploadKipPipImage.single('file'), (req, res) => {
+app.post('/api/kippip/upload/ktp', uploadLimiter, uploadKipPipImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({ url: publicUploadUrl(req, 'kippip', req.file.filename) });
 });
 
 // Dokumen pendukung (opsional) — bisa lebih dari satu file sekaligus
-app.post('/api/kippip/upload/doc', uploadKipPipDoc.array('files', 5), (req, res) => {
+app.post('/api/kippip/upload/doc', uploadLimiter, uploadKipPipDoc.array('files', 5), (req, res) => {
   const files = (req.files as Express.Multer.File[]) || [];
   if (files.length === 0) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({
@@ -178,17 +235,17 @@ app.post('/api/kippip/upload/doc', uploadKipPipDoc.array('files', 5), (req, res)
 });
 
 // Upload publik untuk pendaftaran anggota (halaman /gabung)
-app.post('/api/members/upload/self', uploadMemberImage.single('file'), (req, res) => {
+app.post('/api/members/upload/self', uploadLimiter, uploadMemberImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({ url: publicUploadUrl(req, 'members', req.file.filename) });
 });
 
-app.post('/api/members/upload/ktp', uploadMemberImage.single('file'), (req, res) => {
+app.post('/api/members/upload/ktp', uploadLimiter, uploadMemberImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({ url: publicUploadUrl(req, 'members', req.file.filename) });
 });
 
-app.post('/api/members/upload/doc', uploadMemberDoc.array('files', 5), (req, res) => {
+app.post('/api/members/upload/doc', uploadLimiter, uploadMemberDoc.array('files', 5), (req, res) => {
   const files = (req.files as Express.Multer.File[]) || [];
   if (files.length === 0) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({
@@ -205,7 +262,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // Admin Auth Route
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', loginLimiter, async (req, res) => {
   const { username, password } = req.body;
   try {
     const user = await prisma.user.findUnique({ where: { username } });
@@ -221,7 +278,7 @@ app.post('/api/auth/login', async (req, res) => {
     // Generate JWT token (expires in 1d)
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role },
-      process.env.JWT_SECRET || 'pdip_secret_key_123',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -251,6 +308,9 @@ app.post('/api/users', requireRole('admin'), async (req, res) => {
   }
   if (!VALID_ROLES.includes(role)) {
     return res.status(400).json({ error: `Role tidak valid. Pilihan: ${VALID_ROLES.join(', ')}` });
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ error: 'Password minimal 8 karakter' });
   }
   try {
     const hashed = await bcrypt.hash(password, 10);
@@ -292,6 +352,9 @@ app.put('/api/users/:id', requireRole('admin'), async (req: any, res) => {
     data.role = role;
   }
   if (password) {
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ error: 'Password minimal 8 karakter' });
+    }
     data.password = await bcrypt.hash(password, 10);
   }
   try {
@@ -435,14 +498,25 @@ app.get('/api/articles/:slug', async (req, res) => {
       where: { slug: req.params.slug }
     });
     if (!article) return res.status(404).json({ error: 'Article not found' });
-    // Counter pembaca: tiap kali detail artikel dibuka
+    // GET tidak lagi menaikkan views (bot/crawler/reload ikut terhitung & GET tak boleh
+    // punya efek samping). Gunakan POST /api/articles/:slug/view dari halaman detail.
+    res.json(article);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch article' });
+  }
+});
+
+// Counter pembaca (dipanggil sekali per kunjungan dari halaman detail artikel)
+app.post('/api/articles/:slug/view', publicPostLimiter, async (req, res) => {
+  try {
     const updated = await prisma.article.update({
       where: { slug: req.params.slug },
       data: { views: { increment: 1 } },
+      select: { views: true },
     });
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch article' });
+    res.status(404).json({ error: 'Article not found' });
   }
 });
 
@@ -497,7 +571,7 @@ app.get('/api/structures', async (req, res) => {
 const PORT = process.env.PORT || 5000;
 console.log('Starting server...');
 // KIP PIP Registration Route
-app.post('/api/kippip', async (req, res) => {
+app.post('/api/kippip', publicPostLimiter, async (req, res) => {
   try {
     const data = req.body;
 
@@ -555,7 +629,7 @@ app.put('/api/kippip/:id', authenticateAdmin, async (req, res) => {
 });
 
 // Member Registration Routes
-app.post('/api/members', async (req, res) => {
+app.post('/api/members', publicPostLimiter, async (req, res) => {
   try {
     const data = req.body;
 
@@ -626,7 +700,7 @@ app.get('/api/members/check/:nik', async (req, res) => {
 });
 
 // Aspiration Routes
-app.post('/api/aspirations', async (req, res) => {
+app.post('/api/aspirations', publicPostLimiter, async (req, res) => {
   try {
     const data = req.body;
     const newAspiration = await prisma.aspiration.create({
@@ -1201,6 +1275,12 @@ app.get('/sitemap.xml', async (_req, res) => {
 // (scraper medsos tidak menjalankan JavaScript, jadi harus dari server).
 const escapeAttr = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Endpoint /api/* yang tidak terdaftar → 404 JSON, JANGAN fallback ke index.html
+// (sebelumnya semua path tak dikenal dijawab HTML 200 → fetch JSON gagal parse).
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Endpoint tidak ditemukan' });
+});
 
 app.use(async (req, res) => {
   try {

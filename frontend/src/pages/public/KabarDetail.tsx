@@ -81,12 +81,19 @@ const KabarDetail = () => {
   };
 
   useEffect(() => {
+    const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     const fetchArticle = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/articles/${slug}`);
+        const res = await fetch(`${API}/api/articles/${slug}`);
         if (!res.ok) throw new Error('Not found');
         const data = await res.json();
         setArticle(data);
+        // Catat satu view per sesi browser per artikel (hindari inflasi saat reload)
+        const key = `viewed:${slug}`;
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          fetch(`${API}/api/articles/${slug}/view`, { method: 'POST' }).catch(() => {});
+        }
       } catch (error) {
         console.error(error);
       } finally {

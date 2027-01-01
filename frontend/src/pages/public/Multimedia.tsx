@@ -1,6 +1,32 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Video, Camera, Play } from 'lucide-react';
+import DOMPurify from 'dompurify';
+
+// Sanitasi embedCode: izinkan tag/media resmi platform (iframe, blockquote, script embed
+// dari platform terpercaya) tetapi blokir atribut saksi seperti onerror/onload & javascript: URL.
+const EMBED_DOMAINS = [
+  'youtube.com', 'youtube-nocookie.com', 'youtu.be',
+  'instagram.com', 'instagr.am',
+  'tiktok.com',
+];
+const sanitizeEmbed = (html: string): string => {
+  const clean = DOMPurify.sanitize(html, {
+    ADD_TAGS: ['iframe', 'blockquote', 'script'],
+    ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling', 'target', 'async', 'charset'],
+  });
+  // Buang iframe yang src domainnya di luar whitelist
+  return clean.replace(/<iframe\b[^>]*>/gi, (tag) => {
+    const m = /src=["']([^"']+)["']/i.exec(tag);
+    if (!m) return '';
+    try {
+      const host = new URL(m[1]).hostname.replace(/^www\./, '').toLowerCase();
+      return EMBED_DOMAINS.some((d) => host === d || host.endsWith('.' + d)) ? tag : '';
+    } catch {
+      return '';
+    }
+  });
+};
 
 interface MultimediaItem {
   id: number;
@@ -110,7 +136,7 @@ const Multimedia = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                   {youtubeItems.map((item) => (
                     <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex flex-col">
-                      <div className="aspect-w-16 aspect-h-9 w-full h-[300px] md:h-[400px]" dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
+                      <div className="aspect-w-16 aspect-h-9 w-full h-[300px] md:h-[400px]" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
                       <div className="mt-4 border-t border-gray-100 pt-4">
                         <h3 className="font-bold text-lg text-brand-dark">{item.title}</h3>
                       </div>
@@ -136,7 +162,7 @@ const Multimedia = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {instagramItems.map((item) => (
                     <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[560px] overflow-hidden">
-                      <div className="w-full" dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
+                      <div className="w-full" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
                     </div>
                   ))}
                 </div>
@@ -159,7 +185,7 @@ const Multimedia = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {tiktokItems.map((item) => (
                     <div key={item.id} className="bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex justify-center items-start min-h-[620px] overflow-hidden">
-                      <div className="w-full" dangerouslySetInnerHTML={{ __html: item.embedCode }}></div>
+                      <div className="w-full" dangerouslySetInnerHTML={{ __html: sanitizeEmbed(item.embedCode) }}></div>
                     </div>
                   ))}
                 </div>

@@ -530,6 +530,7 @@ import MarhaenFeed from './pages/genz/MarhaenFeed';
 import GenZCare from './pages/genz/GenZCare';
 import MarhaenAcademy from './pages/genz/MarhaenAcademy';
 import GenzProfile from './pages/genz/GenzProfile';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Scroll ke atas setiap kali berpindah halaman (React Router tidak melakukannya otomatis)
 const ScrollToTop = () => {
@@ -542,10 +543,63 @@ const ScrollToTop = () => {
   return null;
 };
 
+// Judul tab & SEO per-route (sebelumnya seluruh halaman memakai <title> yang sama)
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Beranda',
+  '/kabar': 'Kabar',
+  '/profil': 'Profil',
+  '/sikap-politik': 'Sikap Politik',
+  '/profil-lambang': 'Lambang Partai',
+  '/lambang': 'Lambang Partai',
+  '/multimedia': 'Multimedia',
+  '/galeri': 'Galeri',
+  '/kebijakan-privasi': 'Kebijakan Privasi',
+  '/syarat-ketentuan': 'Syarat & Ketentuan',
+  '/layanan-kip-pip': 'Layanan KIP-PIP',
+  '/gabung': 'Gabung Anggota',
+  '/aspirasi': 'Aspirasi',
+  '/kontak': 'Kontak',
+  '/genz': 'Gen Z',
+  '/genz/feed': 'Gen Z — Marhaen Feed',
+  '/genz/care': 'Gen Z — Care',
+  '/genz/academy': 'Gen Z — Academy',
+  '/genz/profile': 'Gen Z — Profil',
+  '/login': 'Masuk Admin',
+  '/admin': 'Dashboard Admin',
+  '/admin/konten-landing': 'Konten Landing Page',
+  '/admin/profil': 'Profil — Admin',
+  '/admin/user': 'Manajemen User',
+  '/admin/genz': 'Gen Z — Admin',
+  '/admin/berita': 'Berita — Admin',
+  '/admin/multimedia': 'Multimedia — Admin',
+  '/admin/galeri': 'Galeri — Admin',
+  '/admin/kip-pip': 'KIP-PIP — Admin',
+  '/admin/gabung': 'Pendaftaran Anggota — Admin',
+  '/admin/aspirasi': 'Aspirasi — Admin',
+  '/admin/struktur': 'Struktur — Admin',
+  '/admin/fraksi': 'Fraksi — Admin',
+  '/admin/pengaturan': 'Pengaturan — Admin',
+};
+const BASE_TITLE = 'PDI Perjuangan Banjarnegara';
+
+const RouteTitle = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    // artikel detail: judul diambil dari <h1>/<title> yang sudah di-set halaman
+    if (/^\/kabar\/[^/]+$/.test(path)) return;
+    const label = ROUTE_TITLES[path];
+    document.title = label ? `${label} — ${BASE_TITLE}` : BASE_TITLE;
+  }, [pathname]);
+  return null;
+};
+
 function App() {
   return (
     <Router>
       <ScrollToTop />
+      <RouteTitle />
+      <ErrorBoundary>
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
@@ -591,6 +645,7 @@ function App() {
         <Route path="/admin/fraksi" element={<AdminLayout><AdminFraksi /></AdminLayout>} />
         <Route path="/admin/pengaturan" element={<AdminLayout><AdminPengaturan /></AdminLayout>} />
       </Routes>
+      </ErrorBoundary>
     </Router>
   );
 }
