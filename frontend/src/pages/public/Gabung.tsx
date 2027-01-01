@@ -4,6 +4,8 @@ import { UserPlus, CheckCircle, ShieldCheck, Search, CreditCard, Upload, X, File
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB per file
+
 interface UploadedDoc {
   url: string;
   name: string;
@@ -38,6 +40,10 @@ const Gabung = () => {
 
   const handlePhotoUpload = async (kind: 'self' | 'ktp', file: File | undefined) => {
     if (!file) return;
+    if (file.size > MAX_FILE_SIZE) {
+      setErrorMsg(`Ukuran file ${file.name} melebihi batas 2 MB.`);
+      return;
+    }
     setErrorMsg('');
     setUploading(kind);
     try {
@@ -57,6 +63,11 @@ const Gabung = () => {
 
   const handleDocUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const oversized = Array.from(files).find((f) => f.size > MAX_FILE_SIZE);
+    if (oversized) {
+      setErrorMsg(`Ukuran file ${oversized.name} melebihi batas 2 MB.`);
+      return;
+    }
     setErrorMsg('');
     setUploading('doc');
     try {
@@ -287,7 +298,7 @@ const Gabung = () => {
                         ) : (
                           <>
                             <Upload size={22} className="text-gray-400 mb-1" />
-                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto diri</span>
+                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto diri (maks 2 MB)</span>
                           </>
                         )}
                       </label>
@@ -329,7 +340,7 @@ const Gabung = () => {
                         ) : (
                           <>
                             <Upload size={22} className="text-gray-400 mb-1" />
-                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto KTP</span>
+                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto KTP (maks 2 MB)</span>
                           </>
                         )}
                       </label>
@@ -355,7 +366,7 @@ const Gabung = () => {
                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
                       Dokumen Pendukung <span className="text-gray-400 font-normal">(opsional)</span>
                     </label>
-                    <p className="text-xs text-gray-500 mb-2">Mis. Kartu Keluarga, KTP keluarga, atau surat rekomendasi. Maks 5 file (PDF/gambar).</p>
+                    <p className="text-xs text-gray-500 mb-2">Mis. Kartu Keluarga, KTP keluarga, atau surat rekomendasi. Maks 5 file, masing-masing maks 2 MB (PDF/gambar).</p>
                     <input
                       type="file"
                       multiple

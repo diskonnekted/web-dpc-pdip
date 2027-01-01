@@ -26,7 +26,7 @@ if (!fs.existsSync(uploadsDir)) {
 }
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB (maks per file)
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),
@@ -1109,7 +1109,7 @@ app.delete('/api/galleries/:id', authenticateAdmin, async (req, res) => {
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'Ukuran file maksimal 5 MB' });
+      return res.status(400).json({ error: 'Ukuran file maksimal 2 MB' });
     }
     return res.status(400).json({ error: err.message });
   }
