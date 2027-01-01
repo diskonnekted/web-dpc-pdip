@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { UserPlus, CheckCircle, ShieldCheck, Search, CreditCard } from 'lucide-react';
+import { UserPlus, CheckCircle, ShieldCheck, Search, CreditCard, Upload, X, FileText, Image as ImageIcon } from 'lucide-react';
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+interface UploadedDoc {
+  url: string;
+  name: string;
+}
 
 const Gabung = () => {
   const [activeTab, setActiveTab] = useState<'daftar' | 'cek'>('daftar');
@@ -15,6 +22,11 @@ const Gabung = () => {
   });
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [selfPhotoUrl, setSelfPhotoUrl] = useState('');
+  const [ktpPhotoUrl, setKtpPhotoUrl] = useState('');
+  const [supportingDocs, setSupportingDocs] = useState<UploadedDoc[]>([]);
+  const [uploading, setUploading] = useState<'' | 'self' | 'ktp' | 'doc'>('');
   const [checkNik, setCheckNik] = useState('');
   const [checkResult, setCheckResult] = useState<any | null>(null);
   const [checkError, setCheckError] = useState('');
@@ -24,25 +36,81 @@ const Gabung = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handlePhotoUpload = async (kind: 'self' | 'ktp', file: File | undefined) => {
+    if (!file) return;
+    setErrorMsg('');
+    setUploading(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_BASE}/api/members/upload/${kind}`, { method: 'POST', body: fd });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Gagal mengunggah foto');
+      if (kind === 'self') setSelfPhotoUrl(body.url);
+      else setKtpPhotoUrl(body.url);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengunggah foto');
+    } finally {
+      setUploading('');
+    }
+  };
+
+  const handleDocUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setErrorMsg('');
+    setUploading('doc');
+    try {
+      const fd = new FormData();
+      Array.from(files).slice(0, 5).forEach((f) => fd.append('files', f));
+      const res = await fetch(`${API_BASE}/api/members/upload/doc`, { method: 'POST', body: fd });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Gagal mengunggah dokumen');
+      setSupportingDocs((prev) => [...prev, ...(body.files || [])].slice(0, 5));
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Gagal mengunggah dokumen');
+    } finally {
+      setUploading('');
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      fullName: '', nik: '', dob: '', address: '', phone: '', email: '', profession: ''
+    });
+    setSelfPhotoUrl('');
+    setKtpPhotoUrl('');
+    setSupportingDocs([]);
+    setErrorMsg('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
+
+    if (!selfPhotoUrl || !ktpPhotoUrl) {
+      setErrorMsg('Foto diri dan foto KTP wajib diunggah terlebih dahulu.');
+      return;
+    }
+
     setStatus('loading');
-    
+
     try {
-      const response = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/members', {
+      const response = await fetch(API_BASE + '/api/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, selfPhotoUrl, ktpPhotoUrl, supportingDocs }),
       });
 
-      if (!response.ok) throw new Error('Failed');
-      
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || 'Gagal mengirim pendaftaran');
+      }
+
       setStatus('success');
-      setFormData({
-        fullName: '', nik: '', dob: '', address: '', phone: '', email: '', profession: ''
-      });
-    } catch (error) {
+      resetForm();
+    } catch (error: any) {
       console.error(error);
+      setErrorMsg(error.message || '');
       setStatus('error');
     }
   };
@@ -195,7 +263,142 @@ const Gabung = () => {
                     </div>
                   </div>
 
-                  {status === 'error' && <p className="text-red-500 text-sm">Gagal mengirim data. Silakan periksa koneksi Anda.</p>}
+                  {/* Upload Foto Diri & Foto KTP (wajib) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                        Foto Diri <span className="text-brand-red">*</span>
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        className="hidden"
+                        id="member-self-photo-input"
+                        onChange={(e) => handlePhotoUpload('self', e.target.files?.[0])}
+                      />
+                      <label
+                        htmlFor="member-self-photo-input"
+                        className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-md p-4 cursor-pointer hover:border-brand-red transition-colors min-h-[140px] bg-gray-50"
+                      >
+                        {selfPhotoUrl ? (
+                          <img src={selfPhotoUrl} alt="Foto Diri" className="w-24 h-24 object-cover rounded-full" />
+                        ) : uploading === 'self' ? (
+                          <span className="text-sm text-gray-500">Mengunggah...</span>
+                        ) : (
+                          <>
+                            <Upload size={22} className="text-gray-400 mb-1" />
+                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto diri</span>
+                          </>
+                        )}
+                      </label>
+                      {selfPhotoUrl && (
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-xs text-green-600 flex items-center gap-1">
+                            <ImageIcon size={13} /> Foto diri terunggah
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelfPhotoUrl('')}
+                            className="text-xs text-red-500 flex items-center gap-1 hover:underline"
+                          >
+                            <X size={12} /> Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                        Foto KTP <span className="text-brand-red">*</span>
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        className="hidden"
+                        id="member-ktp-photo-input"
+                        onChange={(e) => handlePhotoUpload('ktp', e.target.files?.[0])}
+                      />
+                      <label
+                        htmlFor="member-ktp-photo-input"
+                        className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-md p-4 cursor-pointer hover:border-brand-red transition-colors min-h-[140px] bg-gray-50"
+                      >
+                        {ktpPhotoUrl ? (
+                          <img src={ktpPhotoUrl} alt="Foto KTP" className="w-full h-24 object-cover rounded" />
+                        ) : uploading === 'ktp' ? (
+                          <span className="text-sm text-gray-500">Mengunggah...</span>
+                        ) : (
+                          <>
+                            <Upload size={22} className="text-gray-400 mb-1" />
+                            <span className="text-sm text-gray-600 text-center">Klik untuk unggah foto KTP</span>
+                          </>
+                        )}
+                      </label>
+                      {ktpPhotoUrl && (
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-xs text-green-600 flex items-center gap-1">
+                            <ImageIcon size={13} /> Foto KTP terunggah
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setKtpPhotoUrl('')}
+                            className="text-xs text-red-500 flex items-center gap-1 hover:underline"
+                          >
+                            <X size={12} /> Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Dokumen Pendukung (opsional) */}
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                      Dokumen Pendukung <span className="text-gray-400 font-normal">(opsional)</span>
+                    </label>
+                    <p className="text-xs text-gray-500 mb-2">Mis. Kartu Keluarga, KTP keluarga, atau surat rekomendasi. Maks 5 file (PDF/gambar).</p>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/jpg,image/png,image/webp,application/pdf,.doc,.docx"
+                      className="hidden"
+                      id="member-supporting-docs-input"
+                      onChange={(e) => { handleDocUpload(e.target.files); e.target.value = ''; }}
+                    />
+                    <label
+                      htmlFor="member-supporting-docs-input"
+                      className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 rounded-md p-3 cursor-pointer hover:border-brand-red transition-colors bg-gray-50"
+                    >
+                      {uploading === 'doc' ? (
+                        <span className="text-sm text-gray-500">Mengunggah...</span>
+                      ) : (
+                        <>
+                          <FileText size={18} className="text-gray-400" />
+                          <span className="text-sm text-gray-600">Klik untuk unggah dokumen pendukung</span>
+                        </>
+                      )}
+                    </label>
+                    {supportingDocs.length > 0 && (
+                      <ul className="mt-3 space-y-2">
+                        {supportingDocs.map((doc, idx) => (
+                          <li key={doc.url + idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded px-3 py-2">
+                            <a href={doc.url} target="_blank" rel="noreferrer" className="text-sm text-brand-red hover:underline truncate max-w-[70%]">
+                              {doc.name}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setSupportingDocs((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-xs text-red-500 flex items-center gap-1 hover:underline"
+                            >
+                              <X size={12} /> Hapus
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+
+                  {status === 'error' && <p className="text-red-500 text-sm">{errorMsg || 'Gagal mengirim data. Silakan periksa koneksi Anda.'}</p>}
 
                   <button type="submit" disabled={status === 'loading'} className="w-full bg-brand-dark hover:bg-black text-white font-bold py-3 mt-4 rounded uppercase tracking-widest transition-colors disabled:opacity-50">
                     {status === 'loading' ? 'Mengirim...' : 'Kirim Pendaftaran'}

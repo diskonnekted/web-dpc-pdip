@@ -16,6 +16,9 @@ interface Member {
   phone: string;
   email: string;
   profession: string;
+  selfPhotoUrl?: string | null;
+  ktpPhotoUrl?: string | null;
+  supportingDocs?: string | null;
   status: string;
   createdAt: string;
 }
@@ -115,6 +118,47 @@ const AdminGabung = () => {
                       <div className="font-bold text-gray-800 dark:text-white">{m.fullName}</div>
                       <div className="text-xs text-gray-500">NIK: {m.nik}</div>
                       <div className="text-xs text-gray-500">Lahir: {m.dob}</div>
+                      {(m.selfPhotoUrl || m.ktpPhotoUrl) && (
+                        <div className="flex items-center gap-2 mt-2">
+                          {m.selfPhotoUrl && (
+                            <a href={m.selfPhotoUrl} target="_blank" rel="noreferrer" title="Foto Diri">
+                              <img src={m.selfPhotoUrl} alt="Foto Diri" className="w-10 h-10 rounded-full object-cover border border-gray-200" />
+                            </a>
+                          )}
+                          {m.ktpPhotoUrl && (
+                            <a href={m.ktpPhotoUrl} target="_blank" rel="noreferrer" title="Foto KTP">
+                              <img src={m.ktpPhotoUrl} alt="Foto KTP" className="w-16 h-10 rounded object-cover border border-gray-200" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {(() => {
+                        if (!m.supportingDocs) return null;
+                        let docs: { url: string; name: string }[] = [];
+                        try {
+                          const parsed = JSON.parse(m.supportingDocs);
+                          if (Array.isArray(parsed)) docs = parsed;
+                        } catch {
+                          docs = [];
+                        }
+                        if (docs.length === 0) return null;
+                        return (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {docs.map((d, i) => (
+                              <a
+                                key={d.url + i}
+                                href={d.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] text-brand-red hover:underline max-w-[140px] truncate"
+                                title={d.name}
+                              >
+                                📎 {d.name}
+                              </a>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="p-4">
                       <div className="text-sm font-medium text-gray-800 dark:text-gray-200">{m.phone}</div>

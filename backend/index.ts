@@ -110,43 +110,45 @@ if (!fs.existsSync(kippipUploadsDir)) {
   fs.mkdirSync(kippipUploadsDir, { recursive: true });
 }
 
-const KIPPIP_IMAGE_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const KIPPIP_DOC_MIME = [
+const memberUploadsDir = path.join(uploadsDir, 'members');
+if (!fs.existsSync(memberUploadsDir)) {
+  fs.mkdirSync(memberUploadsDir, { recursive: true });
+}
+
+const UPLOAD_IMAGE_MIME = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const UPLOAD_DOC_MIME = [
   'image/jpeg', 'image/jpg', 'image/png', 'image/webp',
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
 
-const kippipStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, kippipUploadsDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
-  },
-});
+// Factory multer untuk folder upload tertentu
+const makeUploader = (dir: string, mimes: string[], typeErrorMsg: string) =>
+  multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, dir),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+        cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+      },
+    }),
+    limits: { fileSize: MAX_FILE_SIZE },
+    fileFilter: (_req, file, cb) => {
+      if (mimes.includes(file.mimetype)) cb(null, true);
+      else cb(new Error(typeErrorMsg));
+    },
+  });
 
-const uploadKipPipImage = multer({
-  storage: kippipStorage,
-  limits: { fileSize: MAX_FILE_SIZE },
-  fileFilter: (_req, file, cb) => {
-    if (KIPPIP_IMAGE_MIME.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Foto harus berupa gambar (JPG, PNG, atau WebP)'));
-  },
-});
+const uploadKipPipImage = makeUploader(kippipUploadsDir, UPLOAD_IMAGE_MIME, 'Foto harus berupa gambar (JPG, PNG, atau WebP)');
+const uploadKipPipDoc = makeUploader(kippipUploadsDir, UPLOAD_DOC_MIME, 'Dokumen harus berupa gambar atau PDF/DOC/DOCX');
 
-const uploadKipPipDoc = multer({
-  storage: kippipStorage,
-  limits: { fileSize: MAX_FILE_SIZE },
-  fileFilter: (_req, file, cb) => {
-    if (KIPPIP_DOC_MIME.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Dokumen harus berupa gambar atau PDF/DOC/DOCX'));
-  },
-});
+const uploadMemberImage = makeUploader(memberUploadsDir, UPLOAD_IMAGE_MIME, 'Foto harus berupa gambar (JPG, PNG, atau WebP)');
+const uploadMemberDoc = makeUploader(memberUploadsDir, UPLOAD_DOC_MIME, 'Dokumen harus berupa gambar atau PDF/DOC/DOCX');
 
-const publicUploadUrl = (req: any, filename: string) => {
+const publicUploadUrl = (req: any, folder: string, filename: string) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
-  return `${baseUrl}/uploads/kippip/${filename}`.replace(
+  return `${baseUrl}/uploads/${folder}/${filename}`.replace(
     /^http:\/\/(www\.)?pdip-banjarnegara\.id/i,
     'https://pdip-banjarnegara.id'
   );
@@ -155,12 +157,12 @@ const publicUploadUrl = (req: any, filename: string) => {
 // Foto diri & foto KTP
 app.post('/api/kippip/upload/self', uploadKipPipImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
-  res.json({ url: publicUploadUrl(req, req.file.filename) });
+  res.json({ url: publicUploadUrl(req, 'kippip', req.file.filename) });
 });
 
 app.post('/api/kippip/upload/ktp', uploadKipPipImage.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
-  res.json({ url: publicUploadUrl(req, req.file.filename) });
+  res.json({ url: publicUploadUrl(req, 'kippip', req.file.filename) });
 });
 
 // Dokumen pendukung (opsional) — bisa lebih dari satu file sekaligus
@@ -169,7 +171,29 @@ app.post('/api/kippip/upload/doc', uploadKipPipDoc.array('files', 5), (req, res)
   if (files.length === 0) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
   res.json({
     files: files.map((f) => ({
-      url: publicUploadUrl(req, f.filename),
+      url: publicUploadUrl(req, 'kippip', f.filename),
+      name: f.originalname,
+    })),
+  });
+});
+
+// Upload publik untuk pendaftaran anggota (halaman /gabung)
+app.post('/api/members/upload/self', uploadMemberImage.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({ url: publicUploadUrl(req, 'members', req.file.filename) });
+});
+
+app.post('/api/members/upload/ktp', uploadMemberImage.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({ url: publicUploadUrl(req, 'members', req.file.filename) });
+});
+
+app.post('/api/members/upload/doc', uploadMemberDoc.array('files', 5), (req, res) => {
+  const files = (req.files as Express.Multer.File[]) || [];
+  if (files.length === 0) return res.status(400).json({ error: 'Tidak ada file yang diunggah' });
+  res.json({
+    files: files.map((f) => ({
+      url: publicUploadUrl(req, 'members', f.filename),
       name: f.originalname,
     })),
   });
@@ -534,6 +558,15 @@ app.put('/api/kippip/:id', authenticateAdmin, async (req, res) => {
 app.post('/api/members', async (req, res) => {
   try {
     const data = req.body;
+
+    if (!data.selfPhotoUrl || !data.ktpPhotoUrl) {
+      return res.status(400).json({
+        error: 'Foto diri dan foto KTP wajib diunggah sebelum mengirim formulir.',
+      });
+    }
+
+    const docs = Array.isArray(data.supportingDocs) ? data.supportingDocs : [];
+
     const newMember = await prisma.memberRegistration.create({
       data: {
         fullName: data.fullName,
@@ -543,6 +576,9 @@ app.post('/api/members', async (req, res) => {
         phone: data.phone,
         email: data.email,
         profession: data.profession,
+        selfPhotoUrl: data.selfPhotoUrl,
+        ktpPhotoUrl: data.ktpPhotoUrl,
+        supportingDocs: docs.length > 0 ? JSON.stringify(docs) : null,
       }
     });
     res.status(201).json(newMember);
